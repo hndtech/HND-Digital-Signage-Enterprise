@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -47,6 +48,8 @@ import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
 import org.webrtc.VideoTrack
 import signage.components.v1.live_stream.LiveStreamCommon
 import signage.components.v1.live_stream.LiveStreamServiceGrpc
@@ -80,6 +83,9 @@ class LiveStreamZoneRenderer(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var reconnectRunnable: Runnable? = null
     private var bufferingDebounceRunnable: Runnable? = null
+    private var iceDisconnectRunnable: Runnable? = null
+    private var webrtcWatchdogRunnable: Runnable? = null
+    private var activeVideoSink: VideoSink? = null
 
     @Volatile private var released = false
     @Volatile private var useRtpTcp = false
@@ -88,6 +94,9 @@ class LiveStreamZoneRenderer(
     @Volatile private var lastError: String = ""
     @Volatile private var webrtcWidth = 0
     @Volatile private var webrtcHeight = 0
+    @Volatile private var lastVideoFrameAtMs = 0L
+    private val renderedFramesWindow = AtomicInteger(0)
+    private var lowFpsStreak = 0
 
     private var isDucked = false
     private var isMuted = true
@@ -278,16 +287,7 @@ class LiveStreamZoneRenderer(
             )
             init(runtime.eglBase.eglBaseContext, object : RendererCommon.RendererEvents {
                 override fun onFirstFrameRendered() {
-                    mainHandler.post {
-                        if (!released) {
-                            hasRenderedFirstFrame = true
-                            isStreamOffline = false
-                            lastError = ""
-                            reconnectRunnable?.let(mainHandler::removeCallbacks)
-                            posterView?.animate()?.alpha(0f)?.setDuration(250)?.start()
-                            glassOverlay?.setLive(isLowLatency = true, badgeLabel = "LIVE • UDP")
-                        }
-                    }
+                    // Handled per-session by VideoSink wrapper so reconnects always clear the offline overlay.
                 }
 
                 override fun onFrameResolutionChanged(videoWidth: Int, videoHeight: Int, rotation: Int) {
@@ -329,11 +329,38 @@ class LiveStreamZoneRenderer(
 
                         override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
                             when (state) {
-                                PeerConnection.IceConnectionState.DISCONNECTED,
+                                PeerConnection.IceConnectionState.CONNECTED,
+                                PeerConnection.IceConnectionState.COMPLETED -> {
+                                    mainHandler.post {
+                                        if (!released && generation == connectGeneration.get()) {
+                                            iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+                                            iceDisconnectRunnable = null
+                                        }
+                                    }
+                                }
+                                PeerConnection.IceConnectionState.DISCONNECTED -> {
+                                    mainHandler.post {
+                                        if (!released && generation == connectGeneration.get()) {
+                                            iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+                                            val task = Runnable {
+                                                if (!released && generation == connectGeneration.get()) {
+                                                    markWebRtcOffline(
+                                                        payload,
+                                                        "Menunggu siaran dimulai dari OBS Studio / encoder."
+                                                    )
+                                                }
+                                            }
+                                            iceDisconnectRunnable = task
+                                            mainHandler.postDelayed(task, 3_000L)
+                                        }
+                                    }
+                                }
                                 PeerConnection.IceConnectionState.FAILED,
                                 PeerConnection.IceConnectionState.CLOSED -> {
                                     mainHandler.post {
                                         if (!released && generation == connectGeneration.get()) {
+                                            iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+                                            iceDisconnectRunnable = null
                                             markWebRtcOffline(
                                                 payload,
                                                 "Menunggu siaran dimulai dari OBS Studio / encoder."
@@ -365,9 +392,11 @@ class LiveStreamZoneRenderer(
                             val track = transceiver?.receiver?.track() ?: return
                             if (track is VideoTrack) {
                                 remoteVideoTrack = track
+                                val sink = createSessionVideoSink(generation, payload)
+                                activeVideoSink = sink
                                 mainHandler.post {
                                     if (!released && generation == connectGeneration.get()) {
-                                        webRtcRenderer?.let { track.addSink(it) }
+                                        track.addSink(sink)
                                     }
                                 }
                             } else if (track is AudioTrack) {
@@ -379,15 +408,18 @@ class LiveStreamZoneRenderer(
                 ) ?: throw IllegalStateException("Unable to create PeerConnection")
 
                 peerConnection = pc
+                pc.setAudioPlayout(!isMuted)
 
                 pc.addTransceiver(
                     MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
                     RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
                 )
-                pc.addTransceiver(
-                    MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
-                    RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
-                )
+                if (!isMuted) {
+                    pc.addTransceiver(
+                        MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
+                        RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
+                    )
+                }
 
                 val offerSdp = awaitCreateOffer(pc)
                 awaitSetLocalDescription(pc, offerSdp)
@@ -483,11 +515,82 @@ class LiveStreamZoneRenderer(
         }
     }
 
+    private fun createSessionVideoSink(
+        generation: Int,
+        payload: LiveStreamConfigPayload
+    ): VideoSink = object : VideoSink {
+        @Volatile
+        private var sessionFirstFrame = false
+
+        override fun onFrame(frame: VideoFrame) {
+            lastVideoFrameAtMs = SystemClock.elapsedRealtime()
+            renderedFramesWindow.incrementAndGet()
+            webRtcRenderer?.onFrame(frame)
+            if (!sessionFirstFrame) {
+                sessionFirstFrame = true
+                mainHandler.post {
+                    if (!released && generation == connectGeneration.get()) {
+                        hasRenderedFirstFrame = true
+                        isStreamOffline = false
+                        lastError = ""
+                        lowFpsStreak = 0
+                        reconnectRunnable?.let(mainHandler::removeCallbacks)
+                        iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+                        iceDisconnectRunnable = null
+                        posterView?.animate()?.alpha(0f)?.setDuration(250)?.start()
+                        glassOverlay?.setLive(isLowLatency = true, badgeLabel = "LIVE • UDP")
+                        startWebRtcWatchdog(payload, generation)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startWebRtcWatchdog(payload: LiveStreamConfigPayload, generation: Int) {
+        webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
+        renderedFramesWindow.set(0)
+        lowFpsStreak = 0
+        val task = object : Runnable {
+            override fun run() {
+                if (released || playbackPaused || generation != connectGeneration.get() ||
+                    activeEngine != RenderEngine.WEBRTC_UDP || isStreamOffline
+                ) {
+                    return
+                }
+                val elapsedMs = SystemClock.elapsedRealtime() - lastVideoFrameAtMs
+                val frames = renderedFramesWindow.getAndSet(0)
+                if (elapsedMs > 4_500L) {
+                    Log.w(TAG, "WHEP watchdog: video stalled for ${elapsedMs}ms on stream=${payload.streamId}, reconnecting")
+                    markWebRtcOffline(payload, "Siaran macet, menyambung ulang...")
+                    return
+                }
+                if (frames < 8) {
+                    lowFpsStreak += 1
+                    if (lowFpsStreak >= 3) {
+                        Log.w(TAG, "WHEP watchdog: sustained low FPS ($frames frames/2s) on stream=${payload.streamId}, reconnecting")
+                        markWebRtcOffline(payload, "Kualitas lambat, menyambung ulang...")
+                        return
+                    }
+                } else {
+                    lowFpsStreak = 0
+                }
+                mainHandler.postDelayed(this, 2_000L)
+            }
+        }
+        webrtcWatchdogRunnable = task
+        mainHandler.postDelayed(task, 2_000L)
+    }
+
     private fun markWebRtcOffline(payload: LiveStreamConfigPayload, note: String) {
         if (released) return
+        webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
+        webrtcWatchdogRunnable = null
+        iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+        iceDisconnectRunnable = null
         val wasRendered = hasRenderedFirstFrame
         hasRenderedFirstFrame = false
         isStreamOffline = true
+        webRtcRenderer?.clearImage()
         if (wasRendered) {
             posterView?.animate()?.alpha(1f)?.setDuration(200)?.start()
         }
@@ -509,10 +612,11 @@ class LiveStreamZoneRenderer(
     }
 
     private fun closeActiveWebRtcPeer(notifyServer: Boolean) {
-        val renderer = webRtcRenderer
+        val sink = activeVideoSink
+        activeVideoSink = null
         remoteVideoTrack?.let { track ->
-            if (renderer != null) {
-                runCatching { track.removeSink(renderer) }
+            if (sink != null) {
+                runCatching { track.removeSink(sink) }
             }
         }
         remoteVideoTrack = null
@@ -919,6 +1023,9 @@ class LiveStreamZoneRenderer(
         playbackPaused = true
         exoPlayer?.pause()
         remoteAudioTrack?.setEnabled(false)
+        webRtcRenderer?.pauseVideo()
+        webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
+        iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
         webView?.onPause()
     }
 
@@ -926,9 +1033,15 @@ class LiveStreamZoneRenderer(
         playbackPaused = false
         exoPlayer?.play()
         applyWebRtcAudioVolume()
+        webRtcRenderer?.disableFpsReduction()
         webView?.onResume()
-        if (activeEngine == RenderEngine.WEBRTC_UDP && isStreamOffline && peerConnection == null) {
-            activePayload?.let { connectWebRtcSession(it) }
+        if (activeEngine == RenderEngine.WEBRTC_UDP) {
+            if (isStreamOffline && peerConnection == null) {
+                activePayload?.let { connectWebRtcSession(it) }
+            } else if (!isStreamOffline && hasRenderedFirstFrame) {
+                lastVideoFrameAtMs = SystemClock.elapsedRealtime()
+                activePayload?.let { startWebRtcWatchdog(it, connectGeneration.get()) }
+            }
         }
     }
 
@@ -939,6 +1052,10 @@ class LiveStreamZoneRenderer(
         bufferingDebounceRunnable = null
         reconnectRunnable?.let(mainHandler::removeCallbacks)
         reconnectRunnable = null
+        iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+        iceDisconnectRunnable = null
+        webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
+        webrtcWatchdogRunnable = null
         mainHandler.removeCallbacksAndMessages(null)
 
         val renderer = webRtcRenderer

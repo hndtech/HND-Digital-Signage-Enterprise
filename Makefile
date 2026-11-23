@@ -1,8 +1,8 @@
 .PHONY: build push deploy
 
 DOCKER_USER=yovanggaanandhika
-BACKEND_IMAGE=$(DOCKER_USER)/dka-sigma:core
-FRONTEND_IMAGE=$(DOCKER_USER)/dka-sigma:ui
+BACKEND_IMAGE=$(DOCKER_USER)/dka-sigma:core-1.0.0
+FRONTEND_IMAGE=$(DOCKER_USER)/dka-sigma:ui-1.0.0
 PLATFORMS=linux/amd64,linux/arm64
 
 build:

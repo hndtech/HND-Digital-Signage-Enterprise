@@ -32,6 +32,7 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentState = StreamState.NONE
+    private var liveDotAnimator: ObjectAnimator? = null
 
     // Centered modal card container (Offline / Standby)
     private val centerModalCard: LinearLayout
@@ -202,9 +203,18 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
         addView(liveBadgePill)
     }
 
+    private fun cancelAllAnimations() {
+        centerModalCard.animate().cancel()
+        glassBufferingPill.animate().cancel()
+        liveBadgePill.animate().cancel()
+        liveDotAnimator?.cancel()
+        liveDotAnimator = null
+    }
+
     fun setBuffering(streamName: String = "") {
         mainHandler.post {
             currentState = StreamState.BUFFERING
+            cancelAllAnimations()
             liveBadgePill.visibility = View.GONE
             centerModalCard.visibility = View.GONE
 
@@ -227,6 +237,7 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
     fun setOffline(streamName: String = "", customNote: String = "") {
         mainHandler.post {
             currentState = StreamState.OFFLINE
+            cancelAllAnimations()
             liveBadgePill.visibility = View.GONE
             glassBufferingPill.visibility = View.GONE
 
@@ -255,6 +266,7 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
     fun setIdle(streamName: String = "") {
         mainHandler.post {
             currentState = StreamState.IDLE
+            cancelAllAnimations()
             liveBadgePill.visibility = View.GONE
             glassBufferingPill.visibility = View.GONE
 
@@ -283,6 +295,7 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
     fun setLive(isLowLatency: Boolean = true, badgeLabel: String? = null) {
         mainHandler.post {
             currentState = StreamState.LIVE
+            cancelAllAnimations()
 
             // Smoothly fade out center card & buffering pill with Apple-style exit scale
             if (centerModalCard.visibility == View.VISIBLE) {
@@ -292,7 +305,11 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
                     .scaleY(0.94f)
                     .setDuration(180)
                     .setInterpolator(AccelerateInterpolator(1.8f))
-                    .withEndAction { centerModalCard.visibility = View.GONE }
+                    .withEndAction {
+                        if (currentState == StreamState.LIVE) {
+                            centerModalCard.visibility = View.GONE
+                        }
+                    }
                     .start()
             }
 
@@ -303,7 +320,11 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
                     .scaleY(0.94f)
                     .setDuration(180)
                     .setInterpolator(AccelerateInterpolator(1.8f))
-                    .withEndAction { glassBufferingPill.visibility = View.GONE }
+                    .withEndAction {
+                        if (currentState == StreamState.LIVE) {
+                            glassBufferingPill.visibility = View.GONE
+                        }
+                    }
                     .start()
             }
 
@@ -322,7 +343,7 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
                 .start()
 
             // Smooth pulse breathing on live dot
-            ObjectAnimator.ofFloat(liveDotView, "alpha", 1f, 0.35f, 1f).apply {
+            liveDotAnimator = ObjectAnimator.ofFloat(liveDotView, "alpha", 1f, 0.35f, 1f).apply {
                 duration = 1400
                 repeatCount = ObjectAnimator.INFINITE
                 interpolator = AccelerateDecelerateInterpolator()
@@ -334,10 +355,17 @@ class LiveStreamGlassOverlay(context: Context) : FrameLayout(context) {
     fun hideAll() {
         mainHandler.post {
             currentState = StreamState.NONE
+            cancelAllAnimations()
             centerModalCard.visibility = View.GONE
             glassBufferingPill.visibility = View.GONE
             liveBadgePill.visibility = View.GONE
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelAllAnimations()
+        mainHandler.removeCallbacksAndMessages(null)
+        super.onDetachedFromWindow()
     }
 }
 

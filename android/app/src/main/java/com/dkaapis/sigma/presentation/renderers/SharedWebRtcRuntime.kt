@@ -2,9 +2,9 @@ package com.dkaapis.sigma.presentation.renderers
 
 import android.content.Context
 import org.webrtc.DefaultVideoDecoderFactory
-import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.audio.JavaAudioDeviceModule
 
 /**
  * Singleton WebRTC runtime so low-RAM Android TVs reuse one EglBase and PeerConnectionFactory
@@ -29,10 +29,13 @@ object SharedWebRtcRuntime {
                 .createInitializationOptions()
         )
         val decoderFactory = DefaultVideoDecoderFactory(eglBase.eglBaseContext)
-        val encoderFactory = DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true)
+        val audioDeviceModule = JavaAudioDeviceModule.builder(appContext)
+            .setUseHardwareAcousticEchoCanceler(false)
+            .setUseHardwareNoiseSuppressor(false)
+            .createAudioDeviceModule()
         val factory = PeerConnectionFactory.builder()
+            .setAudioDeviceModule(audioDeviceModule)
             .setVideoDecoderFactory(decoderFactory)
-            .setVideoEncoderFactory(encoderFactory)
             .createPeerConnectionFactory()
 
         return Holder(eglBase, factory).also { holder = it }

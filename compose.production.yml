@@ -138,7 +138,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.50"
+          cpus: "1.00"
           memory: 256M
     networks:
       - sigma-internal
