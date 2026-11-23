@@ -8,9 +8,16 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# WebRTC JNI (libjingle_peerconnection_so.so)
+# WebRTC JNI (libjingle_peerconnection_so.so + org.jni_zero)
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.**
+-keep @org.jni_zero.UsedReflectively class * { *; }
+-keepclasseswithmembers class * {
+    @org.jni_zero.CalledByNative <methods>;
+    @org.jni_zero.AccessedByNative <fields>;
+}
 
 # Protobuf Lite & generated gRPC stubs
 -keep class com.google.protobuf.** { *; }
