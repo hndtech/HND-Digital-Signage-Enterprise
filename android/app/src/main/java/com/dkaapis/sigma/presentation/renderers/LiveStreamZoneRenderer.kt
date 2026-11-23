@@ -3,6 +3,8 @@ package com.dkaapis.sigma.presentation.renderers
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -85,6 +87,8 @@ class LiveStreamZoneRenderer(
     private var bufferingDebounceRunnable: Runnable? = null
     private var iceDisconnectRunnable: Runnable? = null
     private var webrtcWatchdogRunnable: Runnable? = null
+    private var networkRecoveryRunnable: Runnable? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var activeVideoSink: VideoSink? = null
 
     @Volatile private var released = false
@@ -95,8 +99,12 @@ class LiveStreamZoneRenderer(
     @Volatile private var webrtcWidth = 0
     @Volatile private var webrtcHeight = 0
     @Volatile private var lastVideoFrameAtMs = 0L
-    private val renderedFramesWindow = AtomicInteger(0)
-    private var lowFpsStreak = 0
+    @Volatile private var lastStatsBytesReceived = -1L
+    @Volatile private var lastStatsFramesDecoded = -1L
+    @Volatile private var lastBytesProgressAtMs = 0L
+    @Volatile private var lastFramesProgressAtMs = 0L
+    @Volatile private var hadNetworkLoss = false
+    private var reconnectAttempts = 0
 
     private var isDucked = false
     private var isMuted = true
@@ -303,6 +311,7 @@ class LiveStreamZoneRenderer(
         container.addView(renderer)
         glassOverlay?.bringToFront()
 
+        registerNetworkCallback(payload)
         connectWebRtcSession(payload)
     }
 
@@ -524,7 +533,6 @@ class LiveStreamZoneRenderer(
 
         override fun onFrame(frame: VideoFrame) {
             lastVideoFrameAtMs = SystemClock.elapsedRealtime()
-            renderedFramesWindow.incrementAndGet()
             webRtcRenderer?.onFrame(frame)
             if (!sessionFirstFrame) {
                 sessionFirstFrame = true
@@ -533,7 +541,7 @@ class LiveStreamZoneRenderer(
                         hasRenderedFirstFrame = true
                         isStreamOffline = false
                         lastError = ""
-                        lowFpsStreak = 0
+                        reconnectAttempts = 0
                         reconnectRunnable?.let(mainHandler::removeCallbacks)
                         iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
                         iceDisconnectRunnable = null
@@ -548,8 +556,12 @@ class LiveStreamZoneRenderer(
 
     private fun startWebRtcWatchdog(payload: LiveStreamConfigPayload, generation: Int) {
         webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
-        renderedFramesWindow.set(0)
-        lowFpsStreak = 0
+        val now = SystemClock.elapsedRealtime()
+        lastStatsBytesReceived = -1L
+        lastStatsFramesDecoded = -1L
+        lastBytesProgressAtMs = now
+        lastFramesProgressAtMs = now
+
         val task = object : Runnable {
             override fun run() {
                 if (released || playbackPaused || generation != connectGeneration.get() ||
@@ -557,28 +569,110 @@ class LiveStreamZoneRenderer(
                 ) {
                     return
                 }
-                val elapsedMs = SystemClock.elapsedRealtime() - lastVideoFrameAtMs
-                val frames = renderedFramesWindow.getAndSet(0)
-                if (elapsedMs > 6_000L) {
-                    Log.w(TAG, "WHEP watchdog: video stalled for ${elapsedMs}ms on stream=${payload.streamId}, recovering")
+                val pc = peerConnection
+                if (pc == null) {
                     recoverWebRtcSilently(payload)
                     return
                 }
-                if (frames < 6) {
-                    lowFpsStreak += 1
-                    if (lowFpsStreak >= 3) {
-                        Log.w(TAG, "WHEP watchdog: sustained low FPS ($frames frames/2s) on stream=${payload.streamId}, recovering")
-                        recoverWebRtcSilently(payload)
-                        return
+                pc.getStats { report ->
+                    var bytes = -1L
+                    var frames = -1L
+                    for (stats in report.statsMap.values) {
+                        if (stats.type == "inbound-rtp") {
+                            val kind = stats.members["kind"] as? String ?: stats.members["mediaType"] as? String
+                            if (kind == "video") {
+                                bytes = (stats.members["bytesReceived"] as? Number)?.toLong() ?: bytes
+                                frames = (stats.members["framesDecoded"] as? Number)?.toLong() ?: frames
+                                break
+                            }
+                        }
                     }
-                } else {
-                    lowFpsStreak = 0
+                    mainHandler.post {
+                        if (released || playbackPaused || generation != connectGeneration.get() ||
+                            activeEngine != RenderEngine.WEBRTC_UDP || isStreamOffline
+                        ) {
+                            return@post
+                        }
+                        val checkNow = SystemClock.elapsedRealtime()
+                        if (bytes > lastStatsBytesReceived) {
+                            lastStatsBytesReceived = bytes
+                            lastBytesProgressAtMs = checkNow
+                        }
+                        if (frames > lastStatsFramesDecoded) {
+                            lastStatsFramesDecoded = frames
+                            lastFramesProgressAtMs = checkNow
+                        }
+
+                        val bytesStallMs = checkNow - lastBytesProgressAtMs
+                        val framesStallMs = checkNow - lastFramesProgressAtMs
+                        val renderStallMs = checkNow - lastVideoFrameAtMs
+
+                        if (bytesStallMs > 6_000L || (framesStallMs > 7_000L && renderStallMs > 7_000L)) {
+                            Log.w(
+                                TAG,
+                                "WHEP watchdog: hard stall (bytesStall=${bytesStallMs}ms, framesStall=${framesStallMs}ms) stream=${payload.streamId}, recovering"
+                            )
+                            recoverWebRtcSilently(payload)
+                            return@post
+                        }
+                        webrtcWatchdogRunnable?.let { mainHandler.postDelayed(it, 2_500L) }
+                    }
                 }
-                mainHandler.postDelayed(this, 2_000L)
             }
         }
         webrtcWatchdogRunnable = task
-        mainHandler.postDelayed(task, 2_000L)
+        mainHandler.postDelayed(task, 2_500L)
+    }
+
+    private fun nextReconnectDelayMs(): Long {
+        val step = reconnectAttempts.coerceAtMost(4)
+        reconnectAttempts += 1
+        return when (step) {
+            0 -> 1_500L
+            1 -> 3_000L
+            2 -> 6_000L
+            3 -> 12_000L
+            else -> 15_000L
+        }
+    }
+
+    private fun registerNetworkCallback(payload: LiveStreamConfigPayload) {
+        if (networkCallback != null) return
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                hadNetworkLoss = true
+            }
+
+            override fun onAvailable(network: Network) {
+                if (!hadNetworkLoss && !isStreamOffline) return
+                hadNetworkLoss = false
+                mainHandler.post {
+                    if (released || playbackPaused || activeEngine != RenderEngine.WEBRTC_UDP) return@post
+                    networkRecoveryRunnable?.let(mainHandler::removeCallbacks)
+                    val task = Runnable {
+                        if (!released && !playbackPaused && activeEngine == RenderEngine.WEBRTC_UDP) {
+                            reconnectAttempts = 0
+                            Log.i(TAG, "Network restored on stream=${payload.streamId}, reconnecting WHEP")
+                            connectWebRtcSession(payload)
+                        }
+                    }
+                    networkRecoveryRunnable = task
+                    mainHandler.postDelayed(task, 800L)
+                }
+            }
+        }
+        runCatching {
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cb = networkCallback ?: return
+        networkCallback = null
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching { cm.unregisterNetworkCallback(cb) }
     }
 
     private fun recoverWebRtcSilently(payload: LiveStreamConfigPayload) {
@@ -609,7 +703,7 @@ class LiveStreamZoneRenderer(
         }
         glassOverlay?.setOffline(payload.name, note)
         signalingExecutor.execute { closeActiveWebRtcPeer(notifyServer = true) }
-        scheduleWebRtcReconnect(payload, delayMs = 2_500L)
+        scheduleWebRtcReconnect(payload, delayMs = nextReconnectDelayMs())
     }
 
     private fun scheduleWebRtcReconnect(payload: LiveStreamConfigPayload, delayMs: Long) {
@@ -1061,6 +1155,9 @@ class LiveStreamZoneRenderer(
     fun release() {
         released = true
         connectGeneration.incrementAndGet()
+        unregisterNetworkCallback()
+        networkRecoveryRunnable?.let(mainHandler::removeCallbacks)
+        networkRecoveryRunnable = null
         bufferingDebounceRunnable?.let(mainHandler::removeCallbacks)
         bufferingDebounceRunnable = null
         reconnectRunnable?.let(mainHandler::removeCallbacks)

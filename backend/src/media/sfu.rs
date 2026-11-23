@@ -89,7 +89,7 @@ pub async fn spawn_sfu(
     media_public_ip: String,
 ) -> Result<mpsc::UnboundedSender<SfuCommand>, std::io::Error> {
     let advertised_addr = resolve_advertised_addr(&media_public_ip, media_udp_port).await;
-    let socket = UdpSocket::bind(("0.0.0.0", media_udp_port)).await?;
+    let socket = bind_tuned_udp_socket(media_udp_port)?;
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
 
     info!(
@@ -102,6 +102,29 @@ pub async fn spawn_sfu(
     });
 
     Ok(cmd_tx)
+}
+
+fn bind_tuned_udp_socket(port: u16) -> Result<UdpSocket, std::io::Error> {
+    use socket2::{Domain, Protocol as SockProtocol, Socket, Type};
+
+    let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(SockProtocol::UDP))?;
+    let _ = sock.set_reuse_address(true);
+    let _ = sock.set_recv_buffer_size(2 * 1024 * 1024);
+    let _ = sock.set_send_buffer_size(2 * 1024 * 1024);
+    sock.set_nonblocking(true)?;
+    let bind_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port);
+    sock.bind(&bind_addr.into())?;
+
+    let actual_recv = sock.recv_buffer_size().unwrap_or(0);
+    let actual_send = sock.send_buffer_size().unwrap_or(0);
+    info!(
+        "📡 [MediaSFU] UDP socket buffers tuned (SO_RCVBUF={}KB, SO_SNDBUF={}KB)",
+        actual_recv / 1024,
+        actual_send / 1024
+    );
+
+    let std_sock: std::net::UdpSocket = sock.into();
+    UdpSocket::from_std(std_sock)
 }
 
 async fn resolve_advertised_addr(host: &str, port: u16) -> SocketAddr {

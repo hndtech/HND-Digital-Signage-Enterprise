@@ -48,6 +48,7 @@ tower-http = { version = "0.7.1", features = ["trace"] }
 str0m = { version = "0.25.0", default-features = false, features = ["rust-crypto"] }
 retina = "=0.4.21"
 futures-util = "0.3.34"
+socket2 = "0.6.5"
 url = "2"
 
 [build-dependencies]
