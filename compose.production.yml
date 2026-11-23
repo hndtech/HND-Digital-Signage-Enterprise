@@ -49,8 +49,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.10"
-          memory: 96M
+          cpus: "0.50"
+          memory: 256M
     networks:
       - sigma-public
       - sigma-internal
@@ -88,8 +88,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "0.75"
+          memory: 512M
     networks:
       - sigma-internal
 
@@ -138,8 +138,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.00"
-          memory: 256M
+          cpus: "1.50"
+          memory: 1024M
     networks:
       - sigma-internal
       - sigma-public
@@ -164,8 +164,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.20"
-          memory: 224M
+          cpus: "0.50"
+          memory: 768M
     networks:
       - sigma-internal
 
@@ -190,7 +190,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.25"
+          cpus: "0.50"
           memory: 512M
     networks:
       - sigma-internal
