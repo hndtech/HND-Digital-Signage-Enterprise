@@ -14,9 +14,22 @@ class QueueSpeechInterpolator {
 
     fun interpolateTicket(payload: QueueSpeechPayload, queueDataJson: String?): String {
         val qObj = runCatching { JSONObject(queueDataJson ?: "{}") }.getOrDefault(JSONObject())
-        val pfx = payload.ticketNumber.substringBefore("-", "").trim()
-        val digits = payload.ticketNumber.substringAfter("-", "").trim()
+        val rawTicket = payload.ticketNumber.trim()
+        val hasDash = rawTicket.contains("-")
+        val rawPrefix = if (hasDash) rawTicket.substringBefore("-").trim() else rawTicket
+        val rawDigits = if (hasDash) rawTicket.substringAfter("-").replace("-", "").trim() else ""
+        val digits = rawDigits.ifEmpty { rawPrefix.filter { it.isDigit() } }
+        val pfx = if (hasDash) {
+            rawPrefix.replace(Regex("[0-9]"), "").trim().ifEmpty { rawPrefix }
+        } else {
+            rawPrefix.replace(Regex("[0-9]"), "").trim()
+        }
         val spokenDigits = mapDigitsToIndonesian(digits)
+        val spokenTicket = when {
+            pfx.isNotBlank() && spokenDigits.isNotBlank() -> "$pfx, $spokenDigits"
+            spokenDigits.isNotBlank() -> spokenDigits
+            else -> pfx
+        }
         val counterLabel = payload.counterLabelOverride?.takeIf { it.isNotBlank() }
             ?: qObj.optString("counterLabel", qObj.optString("counter_label", "Loket")).ifBlank { "Loket" }.trim()
         val cleanCounter = extractCleanCounterName(payload.counterName, counterLabel)
@@ -45,7 +58,7 @@ class QueueSpeechInterpolator {
                 "{ticket_label}" to (payload.ticketLabelOverride?.takeIf { it.isNotBlank() }
                     ?: qObj.optString("ticketLabel", qObj.optString("ticket_label", "Nomor Antrian")).ifBlank { "Nomor Antrian" }),
                 "{counter_label}" to counterLabel,
-                "{ticket_number}" to if (pfx.isNotBlank()) "$pfx, $spokenDigits" else spokenDigits,
+                "{ticket_number}" to spokenTicket,
                 "{ticket_prefix}" to pfx,
                 "{ticket_digits}" to spokenDigits,
                 "{counter_name}" to if (rawTpl.contains("{counter_label}")) cleanCounter else "$counterLabel $cleanCounter".trim(),
@@ -58,7 +71,7 @@ class QueueSpeechInterpolator {
                 "{waktu}" to getTimePeriod(hour),
                 "{waiting_count}" to waitCount,
                 "{sisa_antrian}" to waitCount,
-                "\$queue_number\$" to if (pfx.isNotBlank()) "$pfx, $spokenDigits" else spokenDigits,
+                "\$queue_number\$" to spokenTicket,
                 "\$queue_counter\$" to cleanCounter,
                 "\$queue_name\$" to qName,
                 "\$queue_prefix\$" to pfx,

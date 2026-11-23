@@ -141,11 +141,11 @@ impl ManifestServiceImpl {
             };
             let photos = sqlx::query_as::<_, AlbumManifestPhoto>(
                 r#"
-                SELECT p.media_item_id, m.name, p.promo_badge, p.price_tag, p.position
+                SELECT p.media_item_id, m.name, p.caption AS promo_badge, p.price_tag, p.order_index AS position
                 FROM components_album_photos p
                 JOIN studio_media_items m ON m.id = p.media_item_id
                 WHERE p.album_id = $1
-                ORDER BY p.position ASC, p.created_at ASC
+                ORDER BY p.order_index ASC, p.created_at ASC
                 "#
             )
             .bind(aid)
