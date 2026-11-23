@@ -56,7 +56,7 @@ services:
       - sigma-internal
       
   dka-product-sigma-frontend:
-    image: yovanggaanandhika/dka-sigma:ui
+    image: yovanggaanandhika/dka-sigma:ui-1.0.0
     restart: always
     pull_policy: always
     environment:
@@ -94,7 +94,7 @@ services:
       - sigma-internal
 
   dka-product-sigma-backend:
-    image: yovanggaanandhika/dka-sigma:core
+    image: yovanggaanandhika/dka-sigma:core-1.0.0
     restart: always
     pull_policy: always
     environment:

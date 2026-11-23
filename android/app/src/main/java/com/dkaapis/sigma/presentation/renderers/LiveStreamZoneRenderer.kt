@@ -559,16 +559,16 @@ class LiveStreamZoneRenderer(
                 }
                 val elapsedMs = SystemClock.elapsedRealtime() - lastVideoFrameAtMs
                 val frames = renderedFramesWindow.getAndSet(0)
-                if (elapsedMs > 4_500L) {
-                    Log.w(TAG, "WHEP watchdog: video stalled for ${elapsedMs}ms on stream=${payload.streamId}, reconnecting")
-                    markWebRtcOffline(payload, "Siaran macet, menyambung ulang...")
+                if (elapsedMs > 6_000L) {
+                    Log.w(TAG, "WHEP watchdog: video stalled for ${elapsedMs}ms on stream=${payload.streamId}, recovering")
+                    recoverWebRtcSilently(payload)
                     return
                 }
-                if (frames < 8) {
+                if (frames < 6) {
                     lowFpsStreak += 1
                     if (lowFpsStreak >= 3) {
-                        Log.w(TAG, "WHEP watchdog: sustained low FPS ($frames frames/2s) on stream=${payload.streamId}, reconnecting")
-                        markWebRtcOffline(payload, "Kualitas lambat, menyambung ulang...")
+                        Log.w(TAG, "WHEP watchdog: sustained low FPS ($frames frames/2s) on stream=${payload.streamId}, recovering")
+                        recoverWebRtcSilently(payload)
                         return
                     }
                 } else {
@@ -579,6 +579,19 @@ class LiveStreamZoneRenderer(
         }
         webrtcWatchdogRunnable = task
         mainHandler.postDelayed(task, 2_000L)
+    }
+
+    private fun recoverWebRtcSilently(payload: LiveStreamConfigPayload) {
+        if (released) return
+        webrtcWatchdogRunnable?.let(mainHandler::removeCallbacks)
+        webrtcWatchdogRunnable = null
+        iceDisconnectRunnable?.let(mainHandler::removeCallbacks)
+        iceDisconnectRunnable = null
+        hasRenderedFirstFrame = false
+        isStreamOffline = true
+        glassOverlay?.setBuffering(payload.name)
+        signalingExecutor.execute { closeActiveWebRtcPeer(notifyServer = true) }
+        scheduleWebRtcReconnect(payload, delayMs = 500L)
     }
 
     private fun markWebRtcOffline(payload: LiveStreamConfigPayload, note: String) {
