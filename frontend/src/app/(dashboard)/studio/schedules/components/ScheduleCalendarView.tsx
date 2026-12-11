@@ -389,17 +389,9 @@ export default function ScheduleCalendarView() {
                                 {event.layoutName || schedule.name}
                               </span>
                               {isLive && (
-                                <span
-                                  style={{
-                                    width: 6,
-                                    height: 6,
-                                    borderRadius: '50%',
-                                    flexShrink: 0,
-                                    backgroundColor: 'var(--accent-emerald)',
-                                    boxShadow: '0 0 6px var(--accent-emerald)',
-                                  }}
-                                  title="Sedang Berfungsi"
-                                />
+                                <span title="Sedang Berfungsi" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, color: 'var(--accent-emerald)' }}>
+                                  <PlayCircle size={11} />
+                                </span>
                               )}
                             </div>
 
