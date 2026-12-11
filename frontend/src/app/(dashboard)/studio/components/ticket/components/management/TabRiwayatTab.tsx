@@ -5,8 +5,10 @@ import { History, Trash2, Search, ArrowRight, RotateCcw, Volume2, Clock } from '
 import { TableDataValue } from '@/components/ui/TableDataValue';
 import { Ticket, Users } from 'lucide-react';
 import { useQueueManagement } from '../../context/QueueManagementContext';
+import { useCan } from '@/lib/permissions';
 
 export default function TabRiwayatTab() {
+  const canManageQueue = useCan(['can_manage_queue']);
   const { callHistory, clearHistory } = useQueueManagement();
   const [historySearch, setHistorySearch] = useState('');
 
@@ -69,26 +71,28 @@ export default function TabRiwayatTab() {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={clearHistory}
-            disabled={callHistory.length === 0}
-            className="btn btn-outline"
-            style={{
-              height: '36px',
-              padding: '0 14px',
-              color: 'var(--accent-rose)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.78rem',
-              opacity: callHistory.length === 0 ? 0.4 : 1,
-            }}
-            title="Hapus seluruh log riwayat panggilan"
-          >
-            <Trash2 size={14} />
-            <span>Bersihkan Riwayat</span>
-          </button>
+          {canManageQueue && (
+            <button
+              type="button"
+              onClick={clearHistory}
+              disabled={callHistory.length === 0}
+              className="btn btn-outline"
+              style={{
+                height: '36px',
+                padding: '0 14px',
+                color: 'var(--accent-rose)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '0.78rem',
+                opacity: callHistory.length === 0 ? 0.4 : 1,
+              }}
+              title="Hapus seluruh log riwayat panggilan"
+            >
+              <Trash2 size={14} />
+              <span>Bersihkan Riwayat</span>
+            </button>
+          )}
         </div>
       </div>
 

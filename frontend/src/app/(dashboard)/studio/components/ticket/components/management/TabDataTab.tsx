@@ -7,8 +7,11 @@ import { useQueueManagement } from '../../context/QueueManagementContext';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableDataValue } from '@/components/ui/TableDataValue';
 import { Ticket } from 'lucide-react';
+import { useCan } from '@/lib/permissions';
 
 export default function TabDataTab() {
+  const canManageQueue = useCan(['can_manage_queue']);
+  const canOpenEditor = useCan(['can_manage_queue', 'can_operate_counter', 'can_manage_queue_display']);
   const {
     queues,
     loading,
@@ -64,14 +67,16 @@ export default function TabDataTab() {
           />
         </div>
 
-        <Link
-          href="/studio/components/ticket/create"
-          className="btn btn-primary"
-          style={{ height: '40px', padding: '0 18px', display: 'flex', alignItems: 'center', gap: '8px' }}
-        >
-          <Plus size={16} />
-          <span>Tambah Antrian</span>
-        </Link>
+        {canManageQueue && (
+          <Link
+            href="/studio/components/ticket/create"
+            className="btn btn-primary"
+            style={{ height: '40px', padding: '0 18px', display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Plus size={16} />
+            <span>Tambah Antrian</span>
+          </Link>
+        )}
       </div>
 
       {/* Main Full-Width Data Table Card */}
@@ -221,25 +226,29 @@ export default function TabDataTab() {
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          <Link
-                            href={`/studio/components/ticket/${q.id}/edit`}
-                            className="btn btn-secondary"
-                            style={{ padding: '5px 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                            title="Buka Editor & Konsol Pemanggil"
-                            aria-label={`Edit antrian ${q.name}`}
-                          >
-                            <Edit3 size={14} />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteQueue(q.id, q.name)}
-                            className="btn btn-outline"
-                            style={{ padding: '6px', color: 'var(--accent-rose)' }}
-                            title="Hapus Layar Antrian"
-                            aria-label={`Hapus ${q.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canOpenEditor && (
+                            <Link
+                              href={`/studio/components/ticket/${q.id}/edit`}
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                              title="Buka Editor & Konsol Pemanggil"
+                              aria-label={`Edit antrian ${q.name}`}
+                            >
+                              <Edit3 size={14} />
+                            </Link>
+                          )}
+                          {canManageQueue && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQueue(q.id, q.name)}
+                              className="btn btn-outline"
+                              style={{ padding: '6px', color: 'var(--accent-rose)' }}
+                              title="Hapus Layar Antrian"
+                              aria-label={`Hapus ${q.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

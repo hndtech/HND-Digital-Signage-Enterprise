@@ -7,8 +7,10 @@ import type { DisplayGroup } from '@/lib/services/hardware/display-group.types';
 import { Pagination } from '@/components/ui/Pagination';
 import { MonitorPlay, Plus, Search, RefreshCw, Trash2, Edit, FileText, PanelsTopLeft, CalendarDays } from 'lucide-react';
 import { TableDataValue } from '@/components/ui/TableDataValue';
+import { useCan } from '@/lib/permissions';
 
 export default function DisplayGroupListView() {
+  const canManage = useCan(['can_manage_display_groups', 'can_manage_devices']);
   const [groups, setGroups] = useState<DisplayGroup[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -86,10 +88,12 @@ export default function DisplayGroupListView() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Segarkan</span>
           </button>
-          <Link href="/hardware/displays/groups/create" className="btn btn-primary">
-            <Plus size={16} />
-            <span>Tambah Grup</span>
-          </Link>
+          {canManage && (
+            <Link href="/hardware/displays/groups/create" className="btn btn-primary">
+              <Plus size={16} />
+              <span>Tambah Grup</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -145,24 +149,26 @@ export default function DisplayGroupListView() {
                       )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Link
-                          href={`/hardware/displays/groups/${g.id}/edit`}
-                          className="btn btn-secondary"
-                          style={{ padding: '5px 8px' }}
-                          title="Edit"
-                        >
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(g.id, g.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus Grup"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                      {canManage && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <Link
+                            href={`/hardware/displays/groups/${g.id}/edit`}
+                            className="btn btn-secondary"
+                            style={{ padding: '5px 8px' }}
+                            title="Edit"
+                          >
+                            <Edit size={14} />
+                          </Link>
+                          <button
+                            onClick={() => handleDelete(g.id, g.name)}
+                            className="btn btn-danger"
+                            style={{ padding: '5px 8px' }}
+                            title="Hapus Grup"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
