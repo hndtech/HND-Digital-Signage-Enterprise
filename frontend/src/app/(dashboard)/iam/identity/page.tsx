@@ -25,10 +25,13 @@ import {
   ImpersonatedCorporation,
 } from '@/lib/services';
 import { getStoredSession, UserSession } from '@/lib/auth';
+import { useCan } from '@/lib/permissions';
 import { useImpersonation } from '@/context/ImpersonationContext';
 import { modal } from '@/components/ui/ModalDialog';
 
 export default function IdentityPage() {
+  const canManageCorps = useCan(['can_manage_corporations']);
+  const canManageBranches = useCan(['can_manage_branches']);
   const [activeTab, setActiveTab] = useState<'corporations' | 'branches'>('corporations');
   const [session, setSession] = useState<UserSession | null>(null);
   const { impersonatedCorp, startImpersonation, stopImpersonation } = useImpersonation();
@@ -215,12 +218,13 @@ export default function IdentityPage() {
             <RefreshCw size={14} className={(loadingCorps || loadingBranches) ? 'animate-spin' : ''} />
           </button>
 
-          {activeTab === 'corporations' ? (
+          {activeTab === 'corporations' && canManageCorps && (
             <Link href="/iam/identity/corporations/create" className="btn btn-primary">
               <Plus size={16} />
               <span>Tambah Perusahaan</span>
             </Link>
-          ) : (
+          )}
+          {activeTab === 'branches' && canManageBranches && (
             <Link href="/iam/identity/branches/create" className="btn btn-primary">
               <Plus size={16} />
               <span>Tambah Cabang</span>
@@ -512,44 +516,48 @@ export default function IdentityPage() {
                             </Link>
 
                             {/* Edit Page Link */}
-                            <Link
-                              href={`/iam/identity/corporations/${corp.id}/edit`}
-                              className="btn btn-secondary"
-                              style={{
-                                width: '32px',
-                                height: '32px',
-                                padding: 0,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '8px',
-                              }}
-                              title="Edit Perusahaan"
-                              aria-label="Edit Perusahaan"
-                            >
-                              <Edit size={15} />
-                            </Link>
+                            {canManageCorps && (
+                              <>
+                                <Link
+                                  href={`/iam/identity/corporations/${corp.id}/edit`}
+                                  className="btn btn-secondary"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    padding: 0,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    borderRadius: '8px',
+                                  }}
+                                  title="Edit Perusahaan"
+                                  aria-label="Edit Perusahaan"
+                                >
+                                  <Edit size={15} />
+                                </Link>
 
-                            {/* Delete Button */}
-                            {!isOwnCorp && (
-                              <button
-                                onClick={() => handleDeleteCorp(corp)}
-                                className="btn btn-secondary"
-                                style={{
-                                  width: '32px',
-                                  height: '32px',
-                                  padding: 0,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '8px',
-                                  color: 'var(--accent-rose)',
-                                }}
-                                title="Hapus Perusahaan"
-                                aria-label="Hapus Perusahaan"
-                              >
-                                <Trash2 size={15} />
-                              </button>
+                                {/* Delete Button */}
+                                {!isOwnCorp && (
+                                  <button
+                                    onClick={() => handleDeleteCorp(corp)}
+                                    className="btn btn-secondary"
+                                    style={{
+                                      width: '32px',
+                                      height: '32px',
+                                      padding: 0,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      borderRadius: '8px',
+                                      color: 'var(--accent-rose)',
+                                    }}
+                                    title="Hapus Perusahaan"
+                                    aria-label="Hapus Perusahaan"
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>
@@ -695,42 +703,46 @@ export default function IdentityPage() {
                               <Eye size={15} />
                             </Link>
 
-                            <Link
-                              href={`/iam/identity/branches/${b.id}/edit`}
-                              className="btn btn-secondary"
-                              style={{
-                                width: '32px',
-                                height: '32px',
-                                padding: 0,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '8px',
-                              }}
-                              title="Edit Cabang"
-                              aria-label="Edit Cabang"
-                            >
-                              <Edit size={15} />
-                            </Link>
+                            {canManageBranches && (
+                              <>
+                                <Link
+                                  href={`/iam/identity/branches/${b.id}/edit`}
+                                  className="btn btn-secondary"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    padding: 0,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    borderRadius: '8px',
+                                  }}
+                                  title="Edit Cabang"
+                                  aria-label="Edit Cabang"
+                                >
+                                  <Edit size={15} />
+                                </Link>
 
-                            <button
-                              onClick={() => handleDeleteBranch(b)}
-                              className="btn btn-secondary"
-                              style={{
-                                width: '32px',
-                                height: '32px',
-                                padding: 0,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '8px',
-                                color: 'var(--accent-rose)',
-                              }}
-                              title="Hapus Cabang"
-                              aria-label="Hapus Cabang"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                                <button
+                                  onClick={() => handleDeleteBranch(b)}
+                                  className="btn btn-secondary"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    padding: 0,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    borderRadius: '8px',
+                                    color: 'var(--accent-rose)',
+                                  }}
+                                  title="Hapus Cabang"
+                                  aria-label="Hapus Cabang"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>

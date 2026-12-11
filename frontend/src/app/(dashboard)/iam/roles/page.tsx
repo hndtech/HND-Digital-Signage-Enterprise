@@ -7,8 +7,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { ShieldCheck, Plus, Search, RefreshCw, Edit, Trash2, Eye, Key } from 'lucide-react';
 import { TableDataValue, TableStatus } from '@/components/ui/TableDataValue';
 import { CalendarDays, FileText } from 'lucide-react';
+import { useCan } from '@/lib/permissions';
 
 export default function RolesPage() {
+  const canManage = useCan(['can_manage_roles', 'can_manage_iam']);
   const [roles, setRoles] = useState<Role[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -72,10 +74,12 @@ export default function RolesPage() {
           <button onClick={loadData} className="btn btn-secondary" title="Segarkan data">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
-          <Link href="/iam/roles/create" className="btn btn-primary">
-            <Plus size={16} />
-            <span>Tambah Role Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/iam/roles/create" className="btn btn-primary">
+              <Plus size={16} />
+              <span>Tambah Role Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -155,17 +159,21 @@ export default function RolesPage() {
                         <Link href={`/iam/roles/${r.id}`} className="btn btn-outline" style={{ padding: '5px 8px' }} title="Detail Role">
                           <Eye size={14} />
                         </Link>
-                        <Link href={`/iam/roles/${r.id}/edit`} className="btn btn-secondary" style={{ padding: '5px 8px' }} title="Edit Role">
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(r.id, r.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus Role"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link href={`/iam/roles/${r.id}/edit`} className="btn btn-secondary" style={{ padding: '5px 8px' }} title="Edit Role">
+                              <Edit size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(r.id, r.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus Role"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

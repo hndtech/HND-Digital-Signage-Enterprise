@@ -4,12 +4,15 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Device } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 import { Pagination } from '@/components/ui/Pagination';
 import { Search, RefreshCw, Edit, Trash2, CheckCircle2, CircleX, Clock3, Wifi, WifiOff, Radio, Monitor, Network, Fingerprint } from 'lucide-react';
 import { TableStatus } from '@/components/ui/TableDataValue';
 
 export default function DisplayListView() {
   const router = useRouter();
+  const canManage = useCan(['can_manage_devices']);
+  const canPair = useCan(['can_pair_devices', 'can_manage_devices']);
   const [devices, setDevices] = useState<Device[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -365,7 +368,7 @@ export default function DisplayListView() {
                       {/* Aksi */}
                       <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          {!d.isPaired && (
+                          {canPair && !d.isPaired && (
                             <button
                               onClick={() => handleOpenPairingModal(d)}
                               style={{
@@ -387,37 +390,41 @@ export default function DisplayListView() {
                               <span>Setujui</span>
                             </button>
                           )}
-                          <Link
-                            href={`/hardware/displays/${d.id}/edit`}
-                            style={{
-                              padding: '6px 10px',
-                              borderRadius: '8px',
-                              backgroundColor: 'var(--bg-surface-elevated)',
-                              border: '1px solid var(--border-subtle)',
-                              color: 'var(--text-secondary)',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                            }}
-                            title="Edit"
-                          >
-                            <Edit size={14} />
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(d.id, d.name)}
-                            style={{
-                              padding: '6px 10px',
-                              borderRadius: '8px',
-                              backgroundColor: 'transparent',
-                              border: '1px solid transparent',
-                              color: 'var(--accent-rose)',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                            }}
-                            title="Hapus"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManage && (
+                            <>
+                              <Link
+                                href={`/hardware/displays/${d.id}/edit`}
+                                style={{
+                                  padding: '6px 10px',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-surface-elevated)',
+                                  border: '1px solid var(--border-subtle)',
+                                  color: 'var(--text-secondary)',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                                title="Edit"
+                              >
+                                <Edit size={14} />
+                              </Link>
+                              <button
+                                onClick={() => handleDelete(d.id, d.name)}
+                                style={{
+                                  padding: '6px 10px',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'transparent',
+                                  border: '1px solid transparent',
+                                  color: 'var(--accent-rose)',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                                title="Hapus"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

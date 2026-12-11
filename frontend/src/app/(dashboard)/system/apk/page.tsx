@@ -17,9 +17,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { system, AppRelease } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 
 export default function ApkManagementPage() {
   const router = useRouter();
+  const canManage = useCan(['can_manage_app_updates', 'can_manage_devices']);
   const [releases, setReleases] = useState<AppRelease[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -110,14 +112,16 @@ export default function ApkManagementPage() {
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             <span>Segarkan</span>
           </button>
-          <Link
-            href="/system/apk/create"
-            className="btn btn-primary"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '9px 16px', borderRadius: '10px', textDecoration: 'none' }}
-          >
-            <Upload size={16} />
-            <span>Unggah Rilis APK</span>
-          </Link>
+          {canManage && (
+            <Link
+              href="/system/apk/create"
+              className="btn btn-primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '9px 16px', borderRadius: '10px', textDecoration: 'none' }}
+            >
+              <Upload size={16} />
+              <span>Unggah Rilis APK</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -499,29 +503,31 @@ export default function ApkManagementPage() {
                         >
                           <Download size={14} />
                         </a>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(release.id, release.versionName);
-                          }}
-                          disabled={deletingId === release.id}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            padding: 0,
-                            borderRadius: '8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            border: '1px solid rgba(239, 68, 68, 0.2)',
-                            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                          }}
-                          title="Hapus Rilis"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDelete(release.id, release.versionName);
+                            }}
+                            disabled={deletingId === release.id}
+                            style={{
+                              width: '32px',
+                              height: '32px',
+                              padding: 0,
+                              borderRadius: '8px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              border: '1px solid rgba(239, 68, 68, 0.2)',
+                              backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                              color: '#ef4444',
+                              cursor: 'pointer',
+                            }}
+                            title="Hapus Rilis"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

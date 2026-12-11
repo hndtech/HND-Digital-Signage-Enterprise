@@ -6,8 +6,10 @@ import { RefreshCw, Settings2 } from 'lucide-react';
 import { IotDevice, isIotDeviceOnline, listIotDevices } from '@/lib/services/studio/iot.service';
 import { TableDataValue, TableStatus } from '@/components/ui/TableDataValue';
 import { CircleCheck, CircleX, Cpu, Fingerprint, Wifi } from 'lucide-react';
+import { useCan } from '@/lib/permissions';
 
 export default function IotDevicesPage() {
+  const canManage = useCan(['can_manage_iot', 'can_manage_devices']);
   const [devices, setDevices] = useState<IotDevice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -92,14 +94,16 @@ export default function IotDevicesPage() {
                       </div>
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <Link
-                        href={`/hardware/iot/devices/${device.id}/edit`}
-                        className="btn btn-outline iot-icon-button"
-                        aria-label={`Konfigurasi ${device.name}`}
-                        title="Konfigurasi perangkat"
-                      >
-                        <Settings2 size={18} />
-                      </Link>
+                      {canManage && (
+                        <Link
+                          href={`/hardware/iot/devices/${device.id}/edit`}
+                          className="btn btn-outline iot-icon-button"
+                          aria-label={`Konfigurasi ${device.name}`}
+                          title="Konfigurasi perangkat"
+                        >
+                          <Settings2 size={18} />
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 );
