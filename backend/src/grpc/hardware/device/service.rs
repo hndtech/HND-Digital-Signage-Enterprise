@@ -110,7 +110,7 @@ impl DeviceServiceTrait for DeviceServiceImpl {
         &self,
         request: Request<PairDeviceRequest>,
     ) -> Result<Response<PairDeviceResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_pair_devices", "can_manage_devices"])?;
         let req = request.into_inner();
 
         let device_id = Uuid::parse_str(&req.device_id)
@@ -289,7 +289,7 @@ impl DeviceServiceTrait for DeviceServiceImpl {
         &self,
         request: Request<GetDeviceRequest>,
     ) -> Result<Response<Device>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_devices", "can_manage_devices"])?;
         let req = request.into_inner();
         let device_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Device tidak valid"))?;
@@ -306,7 +306,7 @@ impl DeviceServiceTrait for DeviceServiceImpl {
         &self,
         request: Request<ListDevicesRequest>,
     ) -> Result<Response<ListDevicesResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_devices", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|s| Uuid::parse_str(s).ok());
         let devices = DeviceService::list_devices(&self.pool, corp_id)
             .await
@@ -497,7 +497,7 @@ impl DeviceServiceTrait for DeviceServiceImpl {
         &self,
         request: Request<GetDeviceAnalyticsHistoryRequest>,
     ) -> Result<Response<GetDeviceAnalyticsHistoryResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_view_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_analytics", "can_view_devices", "can_manage_devices"])?;
         let req = request.into_inner();
         let device_id = Uuid::parse_str(&req.device_id)
             .map_err(|_| Status::invalid_argument("ID Device tidak valid"))?;

@@ -77,7 +77,7 @@ impl UserServiceTrait for UserServiceImpl {
         &self,
         request: Request<CreateUserRequest>,
     ) -> Result<Response<User>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_users", "can_manage_iam"])?;
         let req = request.into_inner();
 
         let role_ids = req.role_ids.into_iter().filter_map(|s| Uuid::parse_str(&s).ok()).collect::<Vec<_>>();
@@ -108,7 +108,7 @@ impl UserServiceTrait for UserServiceImpl {
         &self,
         request: Request<GetUserRequest>,
     ) -> Result<Response<User>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_users", "can_manage_users", "can_manage_iam"])?;
         let req = request.into_inner();
         let user_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID User tidak valid"))?;
@@ -125,7 +125,7 @@ impl UserServiceTrait for UserServiceImpl {
         &self,
         request: Request<ListUsersRequest>,
     ) -> Result<Response<ListUsersResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_users", "can_manage_users", "can_manage_iam"])?;
         let users = UserService::list_users(&self.pool)
             .await
             .map_err(Status::from)?;
@@ -145,7 +145,7 @@ impl UserServiceTrait for UserServiceImpl {
         &self,
         request: Request<UpdateUserRequest>,
     ) -> Result<Response<User>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_users", "can_manage_iam"])?;
         let req = request.into_inner();
         let user_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID User tidak valid"))?;
@@ -172,7 +172,7 @@ impl UserServiceTrait for UserServiceImpl {
         &self,
         request: Request<DeleteUserRequest>,
     ) -> Result<Response<DeleteUserResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_users", "can_manage_iam"])?;
         let req = request.into_inner();
         let user_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID User tidak valid"))?;

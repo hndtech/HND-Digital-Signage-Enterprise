@@ -92,7 +92,7 @@ impl AppUpdateService for AppUpdateServiceImpl {
         &self,
         request: Request<GetAppReleaseRequest>,
     ) -> Result<Response<AppReleaseDetailResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_app_updates", "can_manage_app_updates", "can_view_devices", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|c| Uuid::parse_str(c).ok());
 
         let req = request.into_inner();
@@ -167,7 +167,7 @@ impl AppUpdateService for AppUpdateServiceImpl {
         &self,
         request: Request<ListAppReleasesRequest>,
     ) -> Result<Response<ListAppReleasesResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_app_updates", "can_manage_app_updates", "can_view_devices", "can_manage_devices"])?;
         let req = request.into_inner();
         let page = if req.page <= 0 { 1 } else { req.page };
         let page_size = if req.page_size <= 0 { 20 } else { req.page_size };
@@ -230,7 +230,7 @@ impl AppUpdateService for AppUpdateServiceImpl {
         &self,
         request: Request<CreateAppReleaseRequest>,
     ) -> Result<Response<AppRelease>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_app_updates", "can_manage_devices"])?;
         let req = request.into_inner();
 
         if req.version_code <= 0 {
@@ -271,7 +271,7 @@ impl AppUpdateService for AppUpdateServiceImpl {
         &self,
         request: Request<DeleteAppReleaseRequest>,
     ) -> Result<Response<DeleteAppReleaseResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_app_updates", "can_manage_devices"])?;
         let req = request.into_inner();
         let id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("Invalid UUID format"))?;
@@ -291,7 +291,7 @@ impl AppUpdateService for AppUpdateServiceImpl {
         &self,
         request: Request<ToggleAppReleaseActiveRequest>,
     ) -> Result<Response<AppRelease>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_app_updates", "can_manage_devices"])?;
         let req = request.into_inner();
         let id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("Invalid UUID format"))?;

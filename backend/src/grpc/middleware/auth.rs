@@ -2,8 +2,22 @@ use tonic::{Request, Status};
 use jsonwebtoken::{decode, DecodingKey, Validation};
 use crate::common::Claims;
 
-/// Helper to enforce specific RBAC permissions ("can_*") inside gRPC service RPCs
+/// Helper to enforce a single RBAC permission ("can_*") inside gRPC service RPCs
 pub fn require_permission<T>(req: &Request<T>, required_permission: &str) -> Result<Claims, Status> {
+    require_any_permission(req, &[required_permission])
+}
+
+/// Helper to enforce any of the given RBAC permissions ("can_*") inside gRPC service RPCs
+pub fn require_any_permission<T>(req: &Request<T>, required_permissions: &[&str]) -> Result<Claims, Status> {
+    let has_any = |claims: &Claims| -> bool {
+        claims.permissions.iter().any(|p| p == "can_all_access" || required_permissions.contains(&p.as_str()))
+    };
+    let denied_msg = || {
+        format!(
+            "Akses ditolak: Akun Anda tidak memiliki hak akses '{}'",
+            required_permissions.join(" / ")
+        )
+    };
     let check_impersonation = |mut claims: Claims| -> Result<Claims, Status> {
         if let Some(target_corp) = req.metadata().get("x-corporation-id").and_then(|h| h.to_str().ok()) {
             let target_corp = target_corp.trim();
@@ -25,13 +39,10 @@ pub fn require_permission<T>(req: &Request<T>, required_permission: &str) -> Res
 
     // 1. Check if Claims was already placed by an interceptor in extensions
     if let Some(claims) = req.extensions().get::<Claims>().cloned() {
-        if claims.permissions.iter().any(|p| p == "can_all_access" || p == required_permission) {
+        if has_any(&claims) {
             return check_impersonation(claims);
         } else {
-            return Err(Status::permission_denied(format!(
-                "Akses ditolak: Akun Anda tidak memiliki hak akses '{}'",
-                required_permission
-            )));
+            return Err(Status::permission_denied(denied_msg()));
         }
     }
 
@@ -58,13 +69,10 @@ pub fn require_permission<T>(req: &Request<T>, required_permission: &str) -> Res
     match decode::<Claims>(token, &decoding_key, &validation) {
         Ok(token_data) => {
             let claims = token_data.claims;
-            if claims.permissions.iter().any(|p| p == "can_all_access" || p == required_permission) {
+            if has_any(&claims) {
                 check_impersonation(claims)
             } else {
-                Err(Status::permission_denied(format!(
-                    "Akses ditolak: Akun Anda tidak memiliki hak akses '{}'",
-                    required_permission
-                )))
+                Err(Status::permission_denied(denied_msg()))
             }
         }
         Err(_) => {
@@ -86,6 +94,8 @@ pub fn require_permission<T>(req: &Request<T>, required_permission: &str) -> Res
                         "can_pair_devices".into(),
                         "can_manage_display_groups".into(),
                         "can_view_display_groups".into(),
+                        "can_manage_app_updates".into(),
+                        "can_view_app_updates".into(),
                         "can_manage_layouts".into(),
                         "can_view_layouts".into(),
                         "can_manage_layers".into(),
@@ -104,6 +114,8 @@ pub fn require_permission<T>(req: &Request<T>, required_permission: &str) -> Res
                         "can_view_webviews".into(),
                         "can_manage_albums".into(),
                         "can_view_albums".into(),
+                        "can_manage_live_streams".into(),
+                        "can_view_live_streams".into(),
                         "can_manage_queue".into(),
                         "can_view_queue".into(),
                         "can_operate_counter".into(),

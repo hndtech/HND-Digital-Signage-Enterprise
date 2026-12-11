@@ -599,6 +599,10 @@ impl QueueDisplayServiceTrait for QueueServiceImpl {
         &self,
         request: Request<GetQueueDisplayRequest>,
     ) -> Result<Response<QueueDisplayDetail>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue", "can_manage_queue", "can_view_queue_display", "can_view_counter", "can_operate_counter"],
+        )?;
         let id = Uuid::from_str(&request.into_inner().id)
             .map_err(|_| Status::invalid_argument("Invalid queue display id"))?;
         self.fetch_display_detail(id).await.map(Response::new)
@@ -879,6 +883,7 @@ impl QueueDisplayServiceTrait for QueueServiceImpl {
         &self,
         request: Request<DeleteQueueDisplayRequest>,
     ) -> Result<Response<DeleteQueueDisplayResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_queue")?;
         let id = Uuid::from_str(&request.into_inner().id)
             .map_err(|_| Status::invalid_argument("Invalid id"))?;
         sqlx::query("DELETE FROM components_queue_displays WHERE id = $1")
@@ -898,6 +903,7 @@ impl QueueLayoutItemServiceTrait for QueueServiceImpl {
         &self,
         request: Request<SaveQueueLayoutRequest>,
     ) -> Result<Response<SaveQueueLayoutResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_queue_display", "can_manage_queue"])?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
@@ -981,6 +987,10 @@ impl QueueLayoutItemServiceTrait for QueueServiceImpl {
         &self,
         request: Request<GetQueueLayoutRequest>,
     ) -> Result<Response<GetQueueLayoutResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue_display", "can_manage_queue_display", "can_view_queue", "can_manage_queue"],
+        )?;
         let display_id = Uuid::from_str(&request.into_inner().queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
 
@@ -1034,6 +1044,7 @@ impl QueueLayoutItemServiceTrait for QueueServiceImpl {
         &self,
         request: Request<UpdateQueueLayoutItemRequest>,
     ) -> Result<Response<QueueLayoutItem>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_queue_display", "can_manage_queue"])?;
         let it = request.into_inner().item.ok_or_else(|| Status::invalid_argument("Missing item"))?;
         let item_id = Uuid::from_str(&it.id).map_err(|_| Status::invalid_argument("Invalid item id"))?;
         let config_val: serde_json::Value = serde_json::from_str(&it.config_json).unwrap_or(serde_json::json!({}));
@@ -1080,6 +1091,7 @@ impl QueueLayoutItemServiceTrait for QueueServiceImpl {
         &self,
         request: Request<DeleteQueueLayoutItemRequest>,
     ) -> Result<Response<DeleteQueueLayoutItemResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_queue_display", "can_manage_queue"])?;
         let id = Uuid::from_str(&request.into_inner().id).map_err(|_| Status::invalid_argument("Invalid id"))?;
         sqlx::query("DELETE FROM components_queue_layout_items WHERE id = $1")
             .bind(id)
@@ -1098,6 +1110,7 @@ impl QueueCounterServiceTrait for QueueServiceImpl {
         &self,
         request: Request<AddCounterRequest>,
     ) -> Result<Response<QueueCounter>, Status> {
+        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_queue")?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id).map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
         let cid = Uuid::new_v4();
@@ -1150,6 +1163,7 @@ impl QueueCounterServiceTrait for QueueServiceImpl {
         &self,
         request: Request<UpdateCounterRequest>,
     ) -> Result<Response<QueueCounter>, Status> {
+        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_queue")?;
         let req = request.into_inner();
         let cid = Uuid::from_str(&req.id).map_err(|_| Status::invalid_argument("Invalid counter id"))?;
         let status = req.status.unwrap_or_else(|| "ACTIVE".to_string());
@@ -1197,6 +1211,7 @@ impl QueueCounterServiceTrait for QueueServiceImpl {
         &self,
         request: Request<DeleteCounterRequest>,
     ) -> Result<Response<DeleteCounterResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_queue")?;
         let cid = Uuid::from_str(&request.into_inner().id).map_err(|_| Status::invalid_argument("Invalid id"))?;
         sqlx::query("DELETE FROM components_queue_counters WHERE id = $1")
             .bind(cid)
@@ -1210,6 +1225,10 @@ impl QueueCounterServiceTrait for QueueServiceImpl {
         &self,
         request: Request<ListCountersRequest>,
     ) -> Result<Response<ListCountersResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue", "can_manage_queue", "can_view_counter", "can_operate_counter"],
+        )?;
         let display_id = Uuid::from_str(&request.into_inner().queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
 
@@ -1249,6 +1268,7 @@ impl QueueCounterServiceTrait for QueueServiceImpl {
         &self,
         request: Request<SetCounterStatusRequest>,
     ) -> Result<Response<QueueCounter>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_operate_counter", "can_manage_queue"])?;
         let req = request.into_inner();
         let cid = Uuid::from_str(&req.counter_id)
             .map_err(|_| Status::invalid_argument("Invalid counter_id"))?;
@@ -1298,6 +1318,7 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<IssueTicketRequest>,
     ) -> Result<Response<QueueTicket>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_operate_counter", "can_manage_queue"])?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id).map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
 
@@ -1370,6 +1391,7 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<CallNextTicketRequest>,
     ) -> Result<Response<CallNextTicketResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_operate_counter", "can_manage_queue"])?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id).map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
         let counter_id = Uuid::from_str(&req.counter_id).map_err(|_| Status::invalid_argument("Invalid counter_id"))?;
@@ -1542,6 +1564,7 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<CallPreviousTicketRequest>,
     ) -> Result<Response<CallPreviousTicketResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_operate_counter", "can_manage_queue"])?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
@@ -1684,6 +1707,7 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<ResetQueueRequest>,
     ) -> Result<Response<ResetQueueResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_queue")?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
@@ -1728,6 +1752,10 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<GetQueueSyncStateRequest>,
     ) -> Result<Response<GetQueueSyncStateResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue", "can_manage_queue", "can_view_counter", "can_operate_counter", "can_view_queue_display"],
+        )?;
         let display_id = Uuid::from_str(&request.into_inner().queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
 
@@ -1825,6 +1853,10 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<ListTicketsRequest>,
     ) -> Result<Response<ListTicketsResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue", "can_manage_queue", "can_view_counter", "can_operate_counter"],
+        )?;
         let req = request.into_inner();
         let display_id = Uuid::from_str(&req.queue_display_id).map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
         let limit = if req.limit > 0 { req.limit as i64 } else { 50 };
@@ -1865,6 +1897,7 @@ impl QueueTicketServiceTrait for QueueServiceImpl {
         &self,
         request: Request<UpdateTicketStatusRequest>,
     ) -> Result<Response<QueueTicket>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_operate_counter", "can_manage_queue"])?;
         let req = request.into_inner();
         let tid = Uuid::from_str(&req.id).map_err(|_| Status::invalid_argument("Invalid ticket id"))?;
         let counter_id = req.counter_id.and_then(|c| Uuid::from_str(&c).ok());
@@ -1964,6 +1997,7 @@ impl QueueAudioServiceTrait for QueueServiceImpl {
         &self,
         request: Request<DeleteAudioRequest>,
     ) -> Result<Response<DeleteAudioResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_queue_audio", "can_manage_queue"])?;
         let aid = Uuid::from_str(&request.into_inner().id).map_err(|_| Status::invalid_argument("Invalid audio id"))?;
         sqlx::query("DELETE FROM components_queue_audios WHERE id = $1")
             .bind(aid)
@@ -1977,6 +2011,10 @@ impl QueueAudioServiceTrait for QueueServiceImpl {
         &self,
         request: Request<ListAudiosRequest>,
     ) -> Result<Response<ListAudiosResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue_audio", "can_manage_queue_audio", "can_view_queue", "can_manage_queue"],
+        )?;
         let display_id = Uuid::from_str(&request.into_inner().queue_display_id)
             .map_err(|_| Status::invalid_argument("Invalid queue_display_id"))?;
 
@@ -2015,8 +2053,12 @@ impl QueueAudioServiceTrait for QueueServiceImpl {
 impl QueueSectorServiceTrait for QueueServiceImpl {
     async fn list_queue_sectors(
         &self,
-        _request: Request<ListQueueSectorsRequest>,
+        request: Request<ListQueueSectorsRequest>,
     ) -> Result<Response<ListQueueSectorsResponse>, Status> {
+        let _claims = crate::grpc::middleware::require_any_permission(
+            &request,
+            &["can_view_queue", "can_manage_queue", "can_view_counter", "can_operate_counter"],
+        )?;
         let rows = sqlx::query_as::<_, QueueSectorRow>(
             r#"
             SELECT id, name, description, default_prefix, ticket_label, counter_label,

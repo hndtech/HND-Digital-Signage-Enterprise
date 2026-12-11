@@ -95,6 +95,8 @@ pub async fn seed_database(pool: &PgPool) -> Result<(), Box<dyn std::error::Erro
         ("can_pair_devices", "Pair Devices", "Approve and pair new Android signage hardware", "hardware"),
         ("can_manage_display_groups", "Manage Display Groups", "Create and assign displays to display groups", "hardware"),
         ("can_view_display_groups", "View Display Groups", "View display grouping structure", "hardware"),
+        ("can_manage_app_updates", "Manage App Updates", "Upload, publish, and assign Android APK releases", "system"),
+        ("can_view_app_updates", "View App Updates", "View Android APK releases and device update rollout status", "system"),
 
         // Studio & Layout
         ("can_manage_layouts", "Manage Layouts", "Create, edit, duplicate, and publish visual layouts", "studio"),

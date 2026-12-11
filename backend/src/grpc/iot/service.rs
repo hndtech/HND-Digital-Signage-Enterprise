@@ -243,7 +243,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<GetIotDeviceTelemetryRequest>,
     ) -> Result<Response<IotDeviceTelemetry>, Status> {
-        crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        crate::grpc::middleware::require_any_permission(&request, &["can_view_iot", "can_manage_iot", "can_view_devices", "can_manage_devices"])?;
         let id = Uuid::from_str(&request.into_inner().id)
             .map_err(|_| Status::invalid_argument("Invalid IoT device id"))?;
         let row = sqlx::query_as::<_, IotDeviceTelemetryDeviceRow>(
@@ -331,7 +331,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<ListIotDevicesRequest>,
     ) -> Result<Response<ListIotDevicesResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_iot", "can_manage_iot", "can_view_devices", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|s| Uuid::from_str(s).ok());
         let rows = if let Some(cid) = corp_id {
             sqlx::query_as::<_, IotDeviceRow>(
@@ -364,7 +364,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<ApproveIotDeviceRequest>,
     ) -> Result<Response<IotDevice>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_iot", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|s| Uuid::from_str(s).ok());
         let branch_id = claims.branch_id.as_deref().and_then(|s| Uuid::from_str(s).ok());
         let user_id = Uuid::from_str(&claims.sub).ok();
@@ -419,7 +419,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<UpdateIotDeviceRequest>,
     ) -> Result<Response<IotDevice>, Status> {
-        crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        crate::grpc::middleware::require_any_permission(&request, &["can_manage_iot", "can_manage_devices"])?;
         let req = request.into_inner();
         let id = Uuid::from_str(&req.id)
             .map_err(|_| Status::invalid_argument("Invalid IoT device id"))?;
@@ -468,7 +468,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<DeleteIotDeviceRequest>,
     ) -> Result<Response<DeleteIotDeviceResponse>, Status> {
-        crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        crate::grpc::middleware::require_any_permission(&request, &["can_manage_iot", "can_manage_devices"])?;
         let id = Uuid::from_str(&request.into_inner().id)
             .map_err(|_| Status::invalid_argument("Invalid IoT device id"))?;
         let device_uid = sqlx::query_scalar::<_, String>(
@@ -495,7 +495,7 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         &self,
         request: Request<TriggerIotActionRequest>,
     ) -> Result<Response<TriggerIotActionResponse>, Status> {
-        crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        crate::grpc::middleware::require_any_permission(&request, &["can_manage_iot", "can_operate_counter", "can_manage_devices"])?;
         let req = request.into_inner();
         let queue_service = crate::grpc::components::queue::service::QueueServiceImpl::with_stream_manager(
             self.pool.clone(),

@@ -42,7 +42,7 @@ impl DisplayGroupServiceTrait for DisplayGroupServiceImpl {
         &self,
         request: Request<CreateDisplayGroupRequest>,
     ) -> Result<Response<DisplayGroup>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_display_groups", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id()
             .and_then(|c| Uuid::parse_str(c).ok())
             .unwrap_or_else(|| Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap());
@@ -84,7 +84,7 @@ impl DisplayGroupServiceTrait for DisplayGroupServiceImpl {
         &self,
         request: Request<GetDisplayGroupRequest>,
     ) -> Result<Response<DisplayGroup>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_display_groups", "can_manage_display_groups", "can_view_devices", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|c| Uuid::parse_str(c).ok());
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)
@@ -101,7 +101,7 @@ impl DisplayGroupServiceTrait for DisplayGroupServiceImpl {
         &self,
         request: Request<ListDisplayGroupsRequest>,
     ) -> Result<Response<ListDisplayGroupsResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_display_groups", "can_manage_display_groups", "can_view_devices", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|c| Uuid::parse_str(c).ok());
         let groups = DisplayGroupService::list_display_groups(&self.pool, corp_id)
             .await
@@ -119,7 +119,7 @@ impl DisplayGroupServiceTrait for DisplayGroupServiceImpl {
         &self,
         request: Request<UpdateDisplayGroupRequest>,
     ) -> Result<Response<DisplayGroup>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_display_groups", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|c| Uuid::parse_str(c).ok());
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)
@@ -155,7 +155,7 @@ impl DisplayGroupServiceTrait for DisplayGroupServiceImpl {
         &self,
         request: Request<DeleteDisplayGroupRequest>,
     ) -> Result<Response<DeleteDisplayGroupResponse>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_devices")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_display_groups", "can_manage_devices"])?;
         let corp_id = claims.active_corporation_id().and_then(|c| Uuid::parse_str(c).ok());
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)

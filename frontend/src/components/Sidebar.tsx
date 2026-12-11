@@ -1,8 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { getStoredSession, type UserSession } from '@/lib/auth';
+import { hasAnyPermission, ROUTE_PERMISSIONS } from '@/lib/permissions';
 import {
   LayoutDashboard,
   Tv,
@@ -24,6 +26,7 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<any>;
   badge?: string;
+  requiredPermissions?: string[];
 }
 
 interface NavGroup {
@@ -114,9 +117,27 @@ const navGroups: NavGroup[] = [
   },
 ];
 
+function getRoutePermissions(href: string): string[] | undefined {
+  return ROUTE_PERMISSIONS.find((r) => href === r.prefix || href.startsWith(`${r.prefix}/`))?.permissions;
+}
+
 export function Sidebar() {
   const { collapsed } = useSidebar();
   const pathname = usePathname();
+  const [session, setSession] = useState<UserSession | null>(null);
+
+  useEffect(() => {
+    setSession(getStoredSession());
+  }, [pathname]);
+
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        hasAnyPermission(session, item.requiredPermissions ?? getRoutePermissions(item.href)),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <aside
@@ -205,7 +226,7 @@ export function Sidebar() {
           gap: '18px',
         }}
       >
-        {navGroups.map((group) => (
+        {visibleGroups.map((group) => (
           <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {!collapsed ? (
               <div

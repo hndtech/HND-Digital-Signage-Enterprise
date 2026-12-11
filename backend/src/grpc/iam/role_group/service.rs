@@ -40,7 +40,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<CreateRoleGroupRequest>,
     ) -> Result<Response<RoleGroup>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_role_groups", "can_manage_iam"])?;
         let req = request.into_inner();
 
         let role_ids = req.role_ids.into_iter().filter_map(|s| Uuid::parse_str(&s).ok()).collect::<Vec<_>>();
@@ -69,7 +69,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<GetRoleGroupRequest>,
     ) -> Result<Response<RoleGroup>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_role_groups", "can_manage_role_groups", "can_manage_iam"])?;
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role Group tidak valid"))?;
@@ -85,7 +85,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<ListRoleGroupsRequest>,
     ) -> Result<Response<ListRoleGroupsResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_role_groups", "can_manage_role_groups", "can_manage_iam"])?;
         let groups = RoleGroupService::list_role_groups(&self.pool)
             .await
             .map_err(Status::from)?;
@@ -102,7 +102,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<UpdateRoleGroupRequest>,
     ) -> Result<Response<RoleGroup>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_role_groups", "can_manage_iam"])?;
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role Group tidak valid"))?;
@@ -126,7 +126,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<DeleteRoleGroupRequest>,
     ) -> Result<Response<DeleteRoleGroupResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_role_groups", "can_manage_iam"])?;
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role Group tidak valid"))?;
@@ -142,7 +142,7 @@ impl RoleGroupServiceTrait for RoleGroupServiceImpl {
         &self,
         request: Request<AssignRolesToGroupRequest>,
     ) -> Result<Response<AssignRolesToGroupResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_role_groups", "can_manage_iam"])?;
         let req = request.into_inner();
         let group_id = Uuid::parse_str(&req.role_group_id)
             .map_err(|_| Status::invalid_argument("ID Role Group tidak valid"))?;

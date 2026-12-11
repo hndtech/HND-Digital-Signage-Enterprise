@@ -41,7 +41,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<CreateRoleRequest>,
     ) -> Result<Response<Role>, Status> {
-        let claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
 
         let perm_ids = req.permission_ids.into_iter().filter_map(|s| Uuid::parse_str(&s).ok()).collect::<Vec<_>>();
@@ -70,7 +70,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<GetRoleRequest>,
     ) -> Result<Response<Role>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_roles", "can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
         let role_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role tidak valid"))?;
@@ -87,7 +87,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<GetRoleBySlugRequest>,
     ) -> Result<Response<Role>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_roles", "can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
 
         let role = RoleRepository::find_by_slug(&self.pool, &req.slug)
@@ -103,7 +103,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<ListRolesRequest>,
     ) -> Result<Response<ListRolesResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_view_roles", "can_manage_roles", "can_manage_iam"])?;
         let roles = RoleService::list_roles(&self.pool)
             .await
             .map_err(Status::from)?;
@@ -123,7 +123,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<UpdateRoleRequest>,
     ) -> Result<Response<Role>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
         let role_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role tidak valid"))?;
@@ -148,7 +148,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<DeleteRoleRequest>,
     ) -> Result<Response<DeleteRoleResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
         let role_id = Uuid::parse_str(&req.id)
             .map_err(|_| Status::invalid_argument("ID Role tidak valid"))?;
@@ -164,7 +164,7 @@ impl RoleServiceTrait for RoleServiceImpl {
         &self,
         request: Request<AssignPermissionsToRoleRequest>,
     ) -> Result<Response<AssignPermissionsToRoleResponse>, Status> {
-        let _claims = crate::grpc::middleware::require_permission(&request, "can_manage_iam")?;
+        let _claims = crate::grpc::middleware::require_any_permission(&request, &["can_manage_roles", "can_manage_iam"])?;
         let req = request.into_inner();
         let role_id = Uuid::parse_str(&req.role_id)
             .map_err(|_| Status::invalid_argument("ID Role tidak valid"))?;
