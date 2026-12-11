@@ -8,6 +8,7 @@ import { TableDataValue } from '@/components/ui/TableDataValue';
 import { Pagination } from '@/components/ui/Pagination';
 import { api, Device, DisplayGroup } from '@/lib/services';
 import type { Schedule } from '@/lib/services/studio/schedule.types';
+import { useCan } from '@/lib/permissions';
 
 function scheduleEventOccursOnDate(event: Schedule['eventsList'][number], dateKey: string, date: Date) {
   if (event.startDate && dateKey < event.startDate.slice(0, 10)) return false;
@@ -38,6 +39,7 @@ function formatDays(daysStr?: string) {
 }
 
 export default function DailyRundownPage() {
+  const canManage = useCan(['can_manage_schedules']);
   const params = useParams() as { date: string };
   const dateKey = params.date || '';
 
@@ -252,7 +254,7 @@ export default function DailyRundownPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {uniqueScheduleIdsOnDay.length > 0 && (
+          {canManage && uniqueScheduleIdsOnDay.length > 0 && (
             <button
               onClick={handleClearAllDay}
               disabled={deleting}
@@ -277,15 +279,17 @@ export default function DailyRundownPage() {
           <button onClick={loadData} className="btn btn-outline" style={{ padding: '8px 12px' }} title="Segarkan data">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
-          <Link
-            href="/studio/layouts/data"
-            className="btn btn-primary"
-            style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
-          >
-            <Layers size={16} />
-            <span>Pilih Layout untuk Ditayangkan</span>
-            <ArrowRight size={14} />
-          </Link>
+          {canManage && (
+            <Link
+              href="/studio/layouts/data"
+              className="btn btn-primary"
+              style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Layers size={16} />
+              <span>Pilih Layout untuk Ditayangkan</span>
+              <ArrowRight size={14} />
+            </Link>
+          )}
         </div>
       </div>
 
@@ -317,7 +321,7 @@ export default function DailyRundownPage() {
             Total Tugas: <span style={{ color: 'var(--primary-400)' }}>{dayTasks.length}</span>
           </div>
 
-          {selectedIds.length > 0 && (
+          {canManage && selectedIds.length > 0 && (
             <button
               onClick={handleDeleteSelected}
               disabled={deleting}
@@ -501,15 +505,17 @@ export default function DailyRundownPage() {
                           >
                             <Eye size={14} />
                           </Link>
-                          <button
-                            onClick={() => handleDelete(schedule.id, schedule.name)}
-                            className="btn btn-danger"
-                            style={{ padding: '5px 8px' }}
-                            title="Hapus Jadwal Ini"
-                            aria-label={`Hapus jadwal ${schedule.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManage && (
+                            <button
+                              onClick={() => handleDelete(schedule.id, schedule.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus Jadwal Ini"
+                              aria-label={`Hapus jadwal ${schedule.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
