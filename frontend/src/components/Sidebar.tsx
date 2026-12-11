@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getStoredSession, type UserSession } from '@/lib/auth';
-import { hasAnyPermission, ROUTE_PERMISSIONS } from '@/lib/permissions';
+import { hasAnyPermission, getRoutePermissions } from '@/lib/permissions';
 import {
   LayoutDashboard,
   Tv,
@@ -116,10 +116,6 @@ const navGroups: NavGroup[] = [
     ],
   },
 ];
-
-function getRoutePermissions(href: string): string[] | undefined {
-  return ROUTE_PERMISSIONS.find((r) => href === r.prefix || href.startsWith(`${r.prefix}/`))?.permissions;
-}
 
 export function Sidebar() {
   const { collapsed } = useSidebar();
