@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Tv, Palette, ListMusic, FolderOpen } from 'lucide-react';
+import { Tv, Palette, ListMusic, FolderOpen, Wifi } from 'lucide-react';
 
 interface DashboardStatsProps {
   totalDevices: number;
@@ -46,7 +46,7 @@ export default function DashboardStats({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', fontSize: '0.75rem' }}>
           <span style={{ color: 'var(--accent-emerald)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--accent-emerald)' }} />
+            <Wifi size={12} />
             {onlineDevices} Online
           </span>
           <span style={{ color: 'var(--text-muted)' }}>•</span>

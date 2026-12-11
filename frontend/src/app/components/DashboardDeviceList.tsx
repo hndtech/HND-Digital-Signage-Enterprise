@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Tv } from 'lucide-react';
+import { Tv, Wifi, WifiOff } from 'lucide-react';
+import { TableStatus } from '@/components/ui/TableDataValue';
 import type { Device } from '@/lib/services/hardware';
 
 interface DashboardDeviceListProps {
@@ -67,22 +68,9 @@ export default function DashboardDeviceList({
                     </span>
                   </td>
                   <td>
-                    <div
-                      style={{ display: 'inline-flex', alignItems: 'center' }}
-                      title={d.isOnline ? 'Online' : 'Offline'}
-                      aria-label={d.isOnline ? 'Online' : 'Offline'}
-                    >
-                      <span
-                        style={{
-                          width: '8px',
-                          height: '8px',
-                          borderRadius: '50%',
-                          backgroundColor: d.isOnline ? 'var(--accent-emerald)' : 'var(--accent-rose)',
-                          boxShadow: d.isOnline ? '0 0 6px rgba(16, 185, 129, 0.5)' : 'none',
-                          display: 'inline-block',
-                        }}
-                      />
-                    </div>
+                    <TableStatus icon={d.isOnline ? Wifi : WifiOff} tone={d.isOnline ? 'emerald' : 'rose'}>
+                      {d.isOnline ? 'Online' : 'Offline'}
+                    </TableStatus>
                   </td>
                   <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                     {d.ipAddress || '127.0.0.1'}

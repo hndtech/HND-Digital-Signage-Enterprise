@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Clock, Monitor, Users, Eye, RefreshCw, Layers, Search, ArrowRight, Trash2, Trash, LayoutTemplate } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, Monitor, Users, Eye, RefreshCw, Layers, Search, ArrowRight, Trash2, Trash, LayoutTemplate, Radio } from 'lucide-react';
 import { TableDataValue } from '@/components/ui/TableDataValue';
 import { Pagination } from '@/components/ui/Pagination';
 import { api, Device, DisplayGroup } from '@/lib/services';
@@ -424,7 +424,7 @@ export default function DailyRundownPage() {
                                   fontWeight: 600,
                                 }}
                               >
-                                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--accent-emerald)', boxShadow: '0 0 6px var(--accent-emerald)' }} />
+                                <Radio size={12} />
                                 Sedang Berfungsi
                               </span>
                             )}

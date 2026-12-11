@@ -20,6 +20,8 @@ import {
   ExternalLink,
   Clock,
   Radio,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { system, AppReleaseDetail, DeviceReleaseStatus } from '@/lib/services';
 
@@ -544,8 +546,8 @@ export default function ApkReleaseDetailPage() {
                         <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                           {dev.ipAddress || '-'}
                         </span>
-                        <span style={{ fontSize: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: '4px', color: dev.isOnline ? '#10b981' : 'var(--text-muted)' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: dev.isOnline ? '#10b981' : '#94a3b8' }} />
+                        <span style={{ fontSize: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: '4px', color: dev.isOnline ? 'var(--accent-emerald)' : 'var(--text-muted)', fontWeight: 600 }}>
+                          {dev.isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
                           {dev.isOnline ? 'Online' : 'Offline'}
                         </span>
                       </div>

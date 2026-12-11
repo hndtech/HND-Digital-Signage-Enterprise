@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Volume2,
   VolumeX,
+  Power,
 } from 'lucide-react';
 import { Pagination } from '@/components/ui/Pagination';
 import { modal } from '@/components/ui/ModalDialog';
@@ -200,14 +201,7 @@ export default function LiveStreamPage() {
                         }}
                         title={item.isRelayActive ? 'Klik untuk menonaktifkan siaran' : 'Klik untuk mengaktifkan siaran'}
                       >
-                        <span
-                          style={{
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            backgroundColor: item.isRelayActive ? 'var(--accent-emerald)' : 'var(--text-muted)',
-                          }}
-                        />
+                        {item.isRelayActive ? <Radio size={12} /> : <Power size={12} />}
                         <span>{item.isRelayActive ? 'Siaran Aktif' : 'Nonaktif'}</span>
                       </button>
                     </td>

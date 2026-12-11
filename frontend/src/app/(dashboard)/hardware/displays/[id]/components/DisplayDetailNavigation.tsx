@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, Monitor, Network, Clock, LayoutDashboard, PlayCircle, Activity, History } from 'lucide-react';
+import { ArrowLeft, Monitor, Network, Clock, LayoutDashboard, PlayCircle, Activity, History, Wifi, WifiOff } from 'lucide-react';
 import { useDisplayDetail } from '../context/DisplayDetailContext';
 import { formatIndonesianDateTime } from './formatIndonesianDateTime';
 
@@ -67,15 +67,7 @@ export default function DisplayDetailNavigation() {
                   color: isLiveConnected ? 'var(--accent-emerald)' : 'var(--text-muted)',
                 }}
               >
-                <span
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    backgroundColor: isLiveConnected ? 'var(--accent-emerald)' : 'var(--text-muted)',
-                    boxShadow: isLiveConnected ? '0 0 6px var(--accent-emerald)' : 'none',
-                  }}
-                />
+                {isLiveConnected ? <Wifi size={13} /> : <WifiOff size={13} />}
                 {isLiveConnected ? 'Online' : 'Offline'}
               </span>
 

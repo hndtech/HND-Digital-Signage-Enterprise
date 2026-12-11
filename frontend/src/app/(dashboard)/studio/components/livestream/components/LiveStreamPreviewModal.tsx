@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { X, Tv, Volume2, VolumeX } from 'lucide-react';
+import { X, Tv, Volume2, VolumeX, Radio } from 'lucide-react';
 import { LiveStreamConfig } from '../types';
 import type { StreamPlaybackStatus } from '@/components/ui/HlsPlayer';
 
@@ -119,17 +119,7 @@ export default function LiveStreamPreviewModal({ item, onClose }: LiveStreamPrev
         {/* Modal Header with Live Status Badge, Audio Controls & Close */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span
-              style={{
-                width: '9px',
-                height: '9px',
-                borderRadius: '50%',
-                backgroundColor: statusColor,
-                boxShadow: `0 0 8px ${statusColor}`,
-                display: 'inline-block',
-                transition: 'all 0.2s ease',
-              }}
-            />
+            <Radio size={16} style={{ color: statusColor, flexShrink: 0 }} />
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               {item.name}
             </h3>

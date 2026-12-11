@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Activity, Clock3, Cpu, Radio, RefreshCw, Wifi } from 'lucide-react';
+import { Activity, Clock3, Cpu, Radio, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { getIotDeviceTelemetry, IotDeviceTelemetry, isIotDeviceOnline } from '@/lib/services/studio/iot.service';
 
 function formatTime(value: string) {
@@ -89,7 +89,7 @@ export default function IotDeviceTelemetryPage() {
           fontSize: '0.75rem',
           fontWeight: 700,
         }}>
-          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'currentColor' }} />
+          {online ? <Wifi size={14} /> : <WifiOff size={14} />}
           {online ? 'Terhubung' : 'Tidak ada telemetry terbaru'}
         </span>
       </header>

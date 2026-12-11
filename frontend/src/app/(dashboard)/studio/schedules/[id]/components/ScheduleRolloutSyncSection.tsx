@@ -10,6 +10,8 @@ import {
   RefreshCw,
   AlertTriangle,
   Rocket,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useScheduleDetail } from '../context/ScheduleDetailContext';
 
@@ -184,7 +186,7 @@ export default function ScheduleRolloutSyncSection() {
                             gap: '4px',
                           }}
                         >
-                          <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: d.isOnline ? 'var(--accent-emerald)' : 'var(--text-muted)' }} />
+                          {d.isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
                           {d.isOnline ? 'Online (DisplayStream Terhubung)' : 'Offline'}
                         </span>
                       </div>

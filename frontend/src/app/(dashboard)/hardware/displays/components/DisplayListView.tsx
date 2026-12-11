@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Device } from '@/lib/services';
 import { Pagination } from '@/components/ui/Pagination';
-import { Search, RefreshCw, Edit, Trash2, CheckCircle2, CircleX, Clock3, Wifi, Monitor, Network, Fingerprint } from 'lucide-react';
+import { Search, RefreshCw, Edit, Trash2, CheckCircle2, CircleX, Clock3, Wifi, WifiOff, Radio, Monitor, Network, Fingerprint } from 'lucide-react';
+import { TableStatus } from '@/components/ui/TableDataValue';
 
 export default function DisplayListView() {
   const router = useRouter();
@@ -212,15 +213,7 @@ export default function DisplayListView() {
               fontWeight: 600,
             }}
           >
-            <span
-              style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: isSseConnected ? 'var(--accent-emerald)' : 'var(--text-muted)',
-                boxShadow: isSseConnected ? '0 0 8px var(--accent-emerald)' : 'none',
-              }}
-            />
+            {isSseConnected ? <Radio size={13} /> : <WifiOff size={13} />}
             <span>{isSseConnected ? 'Real-time Stream Live' : 'Stream Disconnected'}</span>
           </div>
 
@@ -327,38 +320,16 @@ export default function DisplayListView() {
                         </div>
                       </td>
 
-                      {/* Status Online/Offline Pill Badge */}
+                      {/* Status Online/Offline */}
                       <td style={{ padding: '16px 20px' }}>
                         {!d.isPaired ? (
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', backgroundColor: 'rgba(234, 179, 8, 0.12)', color: 'var(--accent-amber)', fontSize: '0.72rem', fontWeight: 700 }}>
-                            <Clock3 size={12} />
-                            <span>Pending Pairing</span>
-                          </div>
+                          <TableStatus icon={Clock3} tone="amber">
+                            Pending Pairing
+                          </TableStatus>
                         ) : (
-                          <div
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              padding: '4px 10px',
-                              borderRadius: '999px',
-                              backgroundColor: isTrulyOnline ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.08)',
-                              color: isTrulyOnline ? 'var(--accent-emerald)' : 'var(--accent-rose)',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                            }}
-                          >
-                            <span
-                              style={{
-                                width: '6px',
-                                height: '6px',
-                                borderRadius: '50%',
-                                backgroundColor: isTrulyOnline ? 'var(--accent-emerald)' : 'var(--accent-rose)',
-                                boxShadow: isTrulyOnline ? '0 0 6px var(--accent-emerald)' : 'none',
-                              }}
-                            />
-                            <span>{isTrulyOnline ? 'Online' : 'Offline'}</span>
-                          </div>
+                          <TableStatus icon={isTrulyOnline ? Wifi : WifiOff} tone={isTrulyOnline ? 'emerald' : 'rose'}>
+                            {isTrulyOnline ? 'Online' : 'Offline'}
+                          </TableStatus>
                         )}
                       </td>
 

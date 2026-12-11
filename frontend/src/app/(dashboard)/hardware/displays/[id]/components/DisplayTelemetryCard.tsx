@@ -8,6 +8,8 @@ import {
   Image as ImageIcon,
   Camera,
   Eye,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { ServerCommandType } from '@/lib/services/hardware/device.service';
 import { getMediaStreamUrl } from '@/lib/services/studio/media.service';
@@ -131,17 +133,9 @@ export default function DisplayTelemetryCard() {
               Metrik Perangkat
             </h3>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span
-              style={{
-                display: 'inline-block',
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: isLiveConnected ? 'var(--accent-emerald)' : 'var(--text-muted)',
-              }}
-            />
-            <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: isLiveConnected ? 'var(--accent-emerald)' : 'var(--text-muted)' }}>
+            {isLiveConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
+            <span style={{ fontSize: '0.6875rem', fontWeight: 600 }}>
               {isLiveConnected ? 'Online' : 'Offline'}
             </span>
           </div>

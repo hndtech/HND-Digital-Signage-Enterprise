@@ -218,16 +218,7 @@ export default function DisplayCommandToolbar() {
               fontWeight: 700,
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: screenTone,
-                boxShadow: isDisplayAwake ? `0 0 8px ${screenTone}` : 'none',
-              }}
-            />
+            {isDisplayAwake ? <Sun size={13} /> : screenStatusUnavailable ? <CircleX size={13} /> : <Moon size={13} />}
             {screenStatusLabel}
           </span>
         </div>

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Volume2, VolumeX, Radio } from 'lucide-react';
 import { StreamSourceType } from '../types';
 import type { StreamPlaybackStatus } from '@/components/ui/HlsPlayer';
 
@@ -113,14 +113,7 @@ export default function StreamPreviewMonitor({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span
-              style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: statusColor,
-              }}
-            />
+            <Radio size={14} style={{ color: statusColor }} />
             <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               Monitor Siaran
             </span>

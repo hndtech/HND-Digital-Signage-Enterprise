@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { api, Device, DisplayGroup } from '@/lib/services';
 import type { Schedule } from '@/lib/services/studio/schedule.types';
 import { SingleSelect } from '@/components/ui/SingleSelect';
-import { ChevronLeft, ChevronRight, Monitor, Users, RefreshCw, Clock, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Monitor, Users, RefreshCw, Clock, RotateCcw, PlayCircle, CalendarClock } from 'lucide-react';
 
 const calendarWeekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
@@ -230,11 +230,11 @@ export default function ScheduleCalendarView() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-emerald)', fontWeight: 650 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-emerald)', boxShadow: '0 0 6px var(--accent-emerald)' }} />
+              <PlayCircle size={13} />
               Sedang Berfungsi (Current)
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--primary-400)', fontWeight: 650 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--primary-500)' }} />
+              <CalendarClock size={13} />
               Terjadwal
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', fontWeight: 600 }}>

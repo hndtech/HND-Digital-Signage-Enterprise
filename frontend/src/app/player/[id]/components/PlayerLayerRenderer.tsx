@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Sun, Volume2 } from 'lucide-react';
+import { Sun, Volume2, Radio } from 'lucide-react';
 import { getMediaStreamUrl } from '@/lib/services/studio/media.service';
 
 export interface ManifestAsset {
@@ -281,7 +281,7 @@ export default function PlayerLayerRenderer({
               animation: 'marquee 15s linear infinite',
             }}
           >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#ef4444', display: 'inline-block', marginRight: 6, verticalAlign: 'middle' }} />
+            <Radio size={12} style={{ display: 'inline-block', marginRight: 6, verticalAlign: 'middle', color: '#ef4444' }} />
             LIVE FEED: Selamat Datang di Layar Informasi Digital Signage Enterprise • Suhu Kota Makassar {weatherData?.temp ?? 31}°C Cerah • Update Berita & Penawaran Spesial Terkini
           </span>
           <style>{`@keyframes marquee { 0% { transform: translate(0, 0); } 100% { transform: translate(-100%, 0); } }`}</style>

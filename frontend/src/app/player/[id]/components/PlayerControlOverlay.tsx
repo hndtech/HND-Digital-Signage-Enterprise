@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Volume2 } from 'lucide-react';
+import { Volume2, Moon, Monitor } from 'lucide-react';
 
 interface PlayerControlOverlayProps {
   isSleeping: boolean;
@@ -54,7 +54,7 @@ export default function PlayerControlOverlay({
               gap: '8px',
             }}
           >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#64748b' }} />
+            <Moon size={12} />
             <span>Mode Standby Hemat Energi (CEC) • Bangun pukul {wakeTime || '06:00'}</span>
           </div>
         </div>
@@ -82,7 +82,7 @@ export default function PlayerControlOverlay({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+          <Monitor size={12} style={{ color: '#10b981' }} />
           <span>Kiosk • {canvasW}×{canvasH}</span>
         </div>
 

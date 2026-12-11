@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Activity, ArrowLeft, Cpu, LoaderCircle, Plus, Radio, Save, Trash2, Wifi } from 'lucide-react';
+import { Activity, ArrowLeft, CircleCheck, CircleX, Cpu, LoaderCircle, Plus, Radio, Save, Trash2, Wifi } from 'lucide-react';
 import SearchSelect from '@/components/ui/SearchSelect';
 import {
   deleteIotDevice,
@@ -174,7 +174,7 @@ export default function EditIotDevicePage() {
             </div>
           </div>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '6px 10px', borderRadius: 'var(--radius-full)', color: isActive ? 'var(--accent-emerald)' : 'var(--text-muted)', background: isActive ? 'color-mix(in srgb, var(--accent-emerald) 12%, transparent)' : 'var(--bg-surface-elevated)', fontSize: '0.75rem', fontWeight: 700 }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'currentColor' }} />
+            {isActive ? <CircleCheck size={14} /> : <CircleX size={14} />}
             {isActive ? 'Perangkat aktif' : 'Perangkat nonaktif'}
           </span>
         </header>

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, AlertTriangle, Info, XCircle } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Info, XCircle, Activity } from 'lucide-react';
 
 export interface InsightItem {
   id: string;
@@ -17,8 +17,8 @@ export function InsightCard({ insights }: { insights: InsightItem[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--accent-emerald)' }} />
-        Diagnostik Cerdas Layar Retail & Distribusi
+        <Activity size={14} style={{ color: 'var(--accent-emerald)' }} />
+        Diagnostik Layar Retail & Distribusi
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>

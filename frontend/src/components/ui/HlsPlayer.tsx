@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Tv, Loader2 } from 'lucide-react';
+import { Tv, Loader2, Radio } from 'lucide-react';
 
 export type StreamPlaybackStatus = 'IDLE' | 'OFFLINE' | 'BUFFERING' | 'LIVE';
 
@@ -564,15 +564,7 @@ export default function HlsPlayer({
             pointerEvents: 'none',
           }}
         >
-          <span
-            style={{
-              width: '7px',
-              height: '7px',
-              borderRadius: '50%',
-              backgroundColor: '#10b981',
-              boxShadow: '0 0 8px #10b981',
-            }}
-          />
+          <Radio size={12} style={{ color: '#10b981' }} />
           LIVE &bull; WHEP
         </div>
       )}
