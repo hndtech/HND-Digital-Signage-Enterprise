@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { api, MediaItem } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 import { Pagination } from '@/components/ui/Pagination';
 import { FolderOpen, Plus, RefreshCw } from 'lucide-react';
 import MediaGalleryGrid from './components/MediaGalleryGrid';
@@ -10,6 +11,7 @@ import MediaDetailsSidebar from './components/MediaDetailsSidebar';
 import MediaFilterBar from './components/MediaFilterBar';
 
 export default function MediaPage() {
+  const canManage = useCan(['can_manage_media']);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -83,10 +85,12 @@ export default function MediaPage() {
           <button onClick={loadData} className="btn btn-secondary" title="Segarkan data">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
-          <Link href="/studio/media/create" className="btn btn-primary">
-            <Plus size={16} />
-            <span>Unggah Media Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/studio/media/create" className="btn btn-primary">
+              <Plus size={16} />
+              <span>Unggah Media Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -153,7 +157,7 @@ export default function MediaPage() {
             <MediaDetailsSidebar
               selectedMedia={selectedMedia}
               setSelectedMedia={setSelectedMedia}
-              handleDelete={handleDelete}
+              handleDelete={canManage ? handleDelete : undefined}
               width={detailsWidth}
             />
           </>

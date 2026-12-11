@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { api, Device, DisplayGroup } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 import type { Schedule, ScheduleEvent } from '@/lib/services/studio/schedule.types';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableDataValue } from '@/components/ui/TableDataValue';
@@ -82,6 +83,7 @@ function resolveScheduleStatus(
 }
 
 export default function ScheduleTableView() {
+  const canManage = useCan(['can_manage_schedules']);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [displayGroups, setDisplayGroups] = useState<DisplayGroup[]>([]);
@@ -343,7 +345,7 @@ export default function ScheduleTableView() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {selectedRowKeys.length > 0 && (
+            {canManage && selectedRowKeys.length > 0 && (
               <button
                 onClick={handleDeleteSelected}
                 disabled={deleting}
@@ -366,7 +368,7 @@ export default function ScheduleTableView() {
               </button>
             )}
 
-            {schedules.length > 0 && (
+            {canManage && schedules.length > 0 && (
               <button
                 onClick={handleDeleteAll}
                 disabled={deleting}
@@ -597,15 +599,17 @@ export default function ScheduleTableView() {
                           >
                             <Eye size={14} />
                           </Link>
-                          <button
-                            onClick={() => handleDelete(s.id, ev?.id, s.name)}
-                            className="btn btn-danger"
-                            style={{ padding: '5px 8px' }}
-                            title="Hapus Jadwal"
-                            aria-label={`Hapus jadwal ${s.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManage && (
+                            <button
+                              onClick={() => handleDelete(s.id, ev?.id, s.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus Jadwal"
+                              aria-label={`Hapus jadwal ${s.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

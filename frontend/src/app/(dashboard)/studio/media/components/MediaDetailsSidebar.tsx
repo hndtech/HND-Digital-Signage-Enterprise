@@ -9,7 +9,7 @@ import { getMediaDisplayUrl, isAudioMedia } from '@/lib/services/studio/media.se
 interface MediaDetailsSidebarProps {
   selectedMedia: MediaItem;
   setSelectedMedia: (item: MediaItem | null) => void;
-  handleDelete: (id: string, name: string) => void;
+  handleDelete?: (id: string, name: string) => void;
   width: number;
 }
 
@@ -126,14 +126,16 @@ export default function MediaDetailsSidebar({
           <Link href={`/studio/media/${selectedMedia.id}`} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
             <Eye size={16} /> Pratinjau Penuh
           </Link>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <Link href={`/studio/media/${selectedMedia.id}/edit`} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
-              <Edit size={16} /> Edit
-            </Link>
-            <button onClick={() => { handleDelete(selectedMedia.id, selectedMedia.name); setSelectedMedia(null); }} className="btn btn-danger" style={{ flex: 1, justifyContent: 'center' }}>
-              <Trash2 size={16} /> Hapus
-            </button>
-          </div>
+          {handleDelete && (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <Link href={`/studio/media/${selectedMedia.id}/edit`} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
+                <Edit size={16} /> Edit
+              </Link>
+              <button onClick={() => { handleDelete(selectedMedia.id, selectedMedia.name); setSelectedMedia(null); }} className="btn btn-danger" style={{ flex: 1, justifyContent: 'center' }}>
+                <Trash2 size={16} /> Hapus
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

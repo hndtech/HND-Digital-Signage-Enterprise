@@ -3,10 +3,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api, Playlist } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 import { Pagination } from '@/components/ui/Pagination';
 import { ListMusic, Plus, Search, RefreshCw, Edit, Trash2, Eye, Shuffle } from 'lucide-react';
 
 export default function PlaylistsTabPage() {
+  const canManage = useCan(['can_manage_playlists']);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -59,10 +61,12 @@ export default function PlaylistsTabPage() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Segarkan</span>
           </button>
-          <Link href="/studio/components/playlists/create" className="btn btn-primary">
-            <Plus size={16} />
-            <span>Buat Daftar Putar Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/studio/components/playlists/create" className="btn btn-primary">
+              <Plus size={16} />
+              <span>Buat Daftar Putar Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -148,17 +152,21 @@ export default function PlaylistsTabPage() {
                         <Link href={`/studio/playlists/${pl.id}`} className="btn btn-outline" style={{ padding: '5px 8px' }} title="Detail Media">
                           <Eye size={14} />
                         </Link>
-                        <Link href={`/studio/components/playlists/${pl.id}/edit`} className="btn btn-secondary" style={{ padding: '5px 8px' }} title="Edit Daftar Putar">
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(pl.id, pl.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus Daftar Putar"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link href={`/studio/components/playlists/${pl.id}/edit`} className="btn btn-secondary" style={{ padding: '5px 8px' }} title="Edit Daftar Putar">
+                              <Edit size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(pl.id, pl.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus Daftar Putar"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

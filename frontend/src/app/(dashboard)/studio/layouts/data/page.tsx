@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Layout } from '@/lib/services';
+import { useCan } from '@/lib/permissions';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableDataValue } from '@/components/ui/TableDataValue';
 import {
@@ -22,6 +23,7 @@ import {
 
 export default function LayoutsDataPage() {
   const router = useRouter();
+  const canManage = useCan(['can_manage_layouts']);
   const [layouts, setLayouts] = useState<Layout[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -83,10 +85,12 @@ export default function LayoutsDataPage() {
           <button onClick={loadData} className="btn btn-outline" style={{ padding: '8px 12px' }} title="Muat Ulang">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
-          <Link href="/studio/layouts/data/create" className="btn btn-primary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Plus size={16} />
-            <span>Buat Layout Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/studio/layouts/data/create" className="btn btn-primary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Plus size={16} />
+              <span>Buat Layout Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -172,7 +176,7 @@ export default function LayoutsDataPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          {!l.isScheduleSynced && (
+                          {canManage && !l.isScheduleSynced && (
                             <button
                               onClick={() => handleOpenScheduleAssignment(l)}
                               className="btn btn-primary"
@@ -188,15 +192,17 @@ export default function LayoutsDataPage() {
                               <Send size={14} />
                             </button>
                           )}
-                          <button
-                            onClick={() => handleDelete(l.id, l.name)}
-                            className="btn btn-outline"
-                            style={{ padding: '5px 8px', color: 'var(--accent-rose)' }}
-                            title="Hapus Template"
-                            aria-label={`Hapus layout ${l.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManage && (
+                            <button
+                              onClick={() => handleDelete(l.id, l.name)}
+                              className="btn btn-outline"
+                              style={{ padding: '5px 8px', color: 'var(--accent-rose)' }}
+                              title="Hapus Template"
+                              aria-label={`Hapus layout ${l.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -7,10 +7,12 @@ import { Pagination } from '@/components/ui/Pagination';
 import { modal } from '@/components/ui/ModalDialog';
 import { TickerConfig, THEME_STYLES } from './types';
 import { getTickers, deleteTicker } from '@/lib/services/studio/ticker.service';
+import { useCan } from '@/lib/permissions';
 
 const Marquee = 'marquee' as any;
 
 export default function TickerPage() {
+  const canManage = useCan(['can_manage_tickers']);
   const [tickers, setTickers] = useState<TickerConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -87,10 +89,12 @@ export default function TickerPage() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <Link href="/studio/components/ticker/create" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}>
-            <Plus size={16} />
-            <span>Tambah Teks Berjalan Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/studio/components/ticker/create" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}>
+              <Plus size={16} />
+              <span>Tambah Teks Berjalan Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -208,22 +212,26 @@ export default function TickerPage() {
                           >
                             <Eye size={14} />
                           </button>
-                          <Link
-                            href={`/studio/components/ticker/${ticker.id}/edit`}
-                            className="btn btn-secondary"
-                            style={{ padding: '5px 8px' }}
-                            title="Edit Teks Berjalan"
-                          >
-                            <Edit size={14} />
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(ticker.id, ticker.name)}
-                            className="btn btn-danger"
-                            style={{ padding: '5px 8px' }}
-                            title="Hapus"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canManage && (
+                            <>
+                              <Link
+                                href={`/studio/components/ticker/${ticker.id}/edit`}
+                                className="btn btn-secondary"
+                                style={{ padding: '5px 8px' }}
+                                title="Edit Teks Berjalan"
+                              >
+                                <Edit size={14} />
+                              </Link>
+                              <button
+                                onClick={() => handleDelete(ticker.id, ticker.name)}
+                                className="btn btn-danger"
+                                style={{ padding: '5px 8px' }}
+                                title="Hapus"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

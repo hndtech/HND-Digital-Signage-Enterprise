@@ -7,8 +7,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { modal } from '@/components/ui/ModalDialog';
 import { ClockWeatherConfig, CITY_PRESETS } from './types';
 import { getClocks, deleteClock } from '@/lib/services/studio/clock.service';
+import { useCan } from '@/lib/permissions';
 
 export default function ClockPage() {
+  const canManage = useCan(['can_manage_clocks']);
   const [items, setItems] = useState<ClockWeatherConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -90,10 +92,12 @@ export default function ClockPage() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <Link href="/studio/components/clock/create" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}>
-            <Plus size={16} />
-            <span>Tambah Widget Baru</span>
-          </Link>
+          {canManage && (
+            <Link href="/studio/components/clock/create" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}>
+              <Plus size={16} />
+              <span>Tambah Widget Baru</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -202,22 +206,26 @@ export default function ClockPage() {
                         >
                           <Eye size={14} />
                         </button>
-                        <Link
-                          href={`/studio/components/clock/${item.id}/edit`}
-                          className="btn btn-secondary"
-                          style={{ padding: '5px 8px' }}
-                          title="Edit Widget"
-                        >
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(item.id, item.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link
+                              href={`/studio/components/clock/${item.id}/edit`}
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 8px' }}
+                              title="Edit Widget"
+                            >
+                              <Edit size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(item.id, item.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

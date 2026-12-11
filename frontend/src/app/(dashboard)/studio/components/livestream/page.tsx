@@ -23,6 +23,7 @@ import {
   toggleLiveStreamRelay,
 } from '@/lib/services';
 import { LiveStreamConfig } from './types';
+import { useCan } from '@/lib/permissions';
 
 const LiveStreamPreviewModal = dynamic(
   () => import('./components/LiveStreamPreviewModal'),
@@ -30,6 +31,7 @@ const LiveStreamPreviewModal = dynamic(
 );
 
 export default function LiveStreamPage() {
+  const canManage = useCan(['can_manage_live_streams']);
   const [streams, setStreams] = useState<LiveStreamConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -91,10 +93,12 @@ export default function LiveStreamPage() {
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           <span>Segarkan</span>
         </button>
-        <Link href="/studio/components/livestream/create" className="btn btn-primary">
-          <Plus size={16} />
-          <span>Tambah Live Stream</span>
-        </Link>
+        {canManage && (
+          <Link href="/studio/components/livestream/create" className="btn btn-primary">
+            <Plus size={16} />
+            <span>Tambah Live Stream</span>
+          </Link>
+        )}
       </div>
 
       {/* Search Bar */}
@@ -232,22 +236,26 @@ export default function LiveStreamPage() {
                         >
                           <Eye size={14} />
                         </button>
-                        <Link
-                          href={`/studio/components/livestream/${item.id}/edit`}
-                          className="btn btn-secondary"
-                          style={{ padding: '5px 8px' }}
-                          title="Edit Konfigurasi"
-                        >
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(item.id, item.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus Stream"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link
+                              href={`/studio/components/livestream/${item.id}/edit`}
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 8px' }}
+                              title="Edit Konfigurasi"
+                            >
+                              <Edit size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(item.id, item.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus Stream"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

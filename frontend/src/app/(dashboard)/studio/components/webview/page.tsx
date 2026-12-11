@@ -7,8 +7,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { WebViewConfig } from './types';
 import { getWebviews, deleteWebview } from '@/lib/services/studio/webview.service';
 import { modal } from '@/components/ui/ModalDialog';
+import { useCan } from '@/lib/permissions';
 
 export default function WebViewPage() {
+  const canManage = useCan(['can_manage_webviews']);
   const [items, setItems] = useState<WebViewConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -84,14 +86,16 @@ export default function WebViewPage() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <Link
-            href="/studio/components/webview/create"
-            className="btn btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}
-          >
-            <Plus size={16} />
-            <span>Tambah Web View</span>
-          </Link>
+          {canManage && (
+            <Link
+              href="/studio/components/webview/create"
+              className="btn btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem' }}
+            >
+              <Plus size={16} />
+              <span>Tambah Web View</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -276,24 +280,26 @@ export default function WebViewPage() {
                   </a>
                 </div>
 
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <Link
-                    href={`/studio/components/webview/${item.id}/edit`}
-                    className="btn btn-outline"
-                    style={{ padding: '6px', color: 'var(--text-secondary)' }}
-                    title="Edit Web View"
-                  >
-                    <Edit size={14} />
-                  </Link>
-                  <button
-                    onClick={() => handleDelete(item.id, item.name)}
-                    className="btn btn-outline"
-                    style={{ padding: '6px', color: 'var(--accent-red)' }}
-                    title="Hapus"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                {canManage && (
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <Link
+                      href={`/studio/components/webview/${item.id}/edit`}
+                      className="btn btn-outline"
+                      style={{ padding: '6px', color: 'var(--text-secondary)' }}
+                      title="Edit Web View"
+                    >
+                      <Edit size={14} />
+                    </Link>
+                    <button
+                      onClick={() => handleDelete(item.id, item.name)}
+                      className="btn btn-outline"
+                      style={{ padding: '6px', color: 'var(--accent-red)' }}
+                      title="Hapus"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}

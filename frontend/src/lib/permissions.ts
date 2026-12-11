@@ -1,3 +1,7 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { getStoredSession } from './auth';
 import type { UserSession } from './services/iam/types';
 
 export function hasPermission(session: UserSession | null | undefined, code: string): boolean {
@@ -112,4 +116,15 @@ export function canAccessRoute(
   );
   if (!match) return true;
   return hasAnyPermission(session, match.permissions);
+}
+
+export function useCan(codes: string[]): boolean {
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => {
+    setAllowed(hasAnyPermission(getStoredSession(), codes));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codes.join(',')]);
+
+  return allowed;
 }

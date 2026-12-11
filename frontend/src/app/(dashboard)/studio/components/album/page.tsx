@@ -7,8 +7,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { modal } from '@/components/ui/ModalDialog';
 import { getAlbums, deleteAlbum } from '@/lib/services';
 import { PhotoAlbum } from './types';
+import { useCan } from '@/lib/permissions';
 
 export default function AlbumPage() {
+  const canManage = useCan(['can_manage_albums']);
   const [albums, setAlbums] = useState<PhotoAlbum[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -74,12 +76,14 @@ export default function AlbumPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Link href="/studio/components/album/create" className="btn btn-primary">
-            <Plus size={16} />
-            <span>Buat Album Baru</span>
-          </Link>
-        </div>
+        {canManage && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Link href="/studio/components/album/create" className="btn btn-primary">
+              <Plus size={16} />
+              <span>Buat Album Baru</span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Filter & Search */}
@@ -188,22 +192,26 @@ export default function AlbumPage() {
                         >
                           <Eye size={14} />
                         </button>
-                        <Link
-                          href={`/studio/components/album/${album.id}/edit`}
-                          className="btn btn-secondary"
-                          style={{ padding: '5px 8px' }}
-                          title="Edit Album"
-                        >
-                          <Edit size={14} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(album.id, album.name)}
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          title="Hapus"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link
+                              href={`/studio/components/album/${album.id}/edit`}
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 8px' }}
+                              title="Edit Album"
+                            >
+                              <Edit size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(album.id, album.name)}
+                              className="btn btn-danger"
+                              style={{ padding: '5px 8px' }}
+                              title="Hapus"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
