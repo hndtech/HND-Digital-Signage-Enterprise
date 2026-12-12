@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UserServiceClient } from '@/lib/api/iam/v1/user/user_grpc_pb';
 import { LoginRequest } from '@/lib/api/iam/v1/user/user.common_pb';
-import { getGrpcHost, getGrpcCredentials } from '@/lib/core/grpcClient';
+import { getGrpcClient } from '@/lib/core/grpcClient';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const client = new UserServiceClient(getGrpcHost(), getGrpcCredentials());
+    const client = getGrpcClient(UserServiceClient);
 
     const request = new LoginRequest();
     if (body.email) request.setEmail(body.email);

@@ -11,16 +11,13 @@ import { WebviewServiceClient } from '@/lib/api/components/v1/webview/webview_gr
 import { GetWebviewRequest } from '@/lib/api/components/v1/webview/webview.common_pb';
 import { LiveStreamServiceClient } from '@/lib/api/components/v1/live_stream/live_stream_grpc_pb';
 import { GetLiveStreamRequest } from '@/lib/api/components/v1/live_stream/live_stream.common_pb';
-import { getGrpcClient, getGrpcCredentials, getGrpcHost, getGrpcMetadata, getGrpcMetadataFromRequest } from '@/lib/core/grpcClient';
+import { getGrpcClient, getGrpcMetadataFromRequest } from '@/lib/core/grpcClient';
 import * as grpc from '@grpc/grpc-js';
 
 async function fetchWidgetData(block: any, metadata: grpc.Metadata): Promise<any> {
-  const host = getGrpcHost();
-  const creds = getGrpcCredentials();
-
   if (block.queueId) {
     return new Promise((resolve) => {
-      const client = new QueueDisplayServiceClient(host, creds);
+      const client = getGrpcClient(QueueDisplayServiceClient);
       const req = new GetQueueDisplayRequest();
       req.setId(block.queueId);
       client.getQueueDisplay(req, metadata, (err: any, res: any) => {
@@ -32,7 +29,7 @@ async function fetchWidgetData(block: any, metadata: grpc.Metadata): Promise<any
 
   if (block.tickerId) {
     return new Promise((resolve) => {
-      const client = new TickerServiceClient(host, creds);
+      const client = getGrpcClient(TickerServiceClient);
       const req = new GetTickerRequest();
       req.setId(block.tickerId);
       client.getTicker(req, metadata, (err: any, res: any) => {
@@ -44,7 +41,7 @@ async function fetchWidgetData(block: any, metadata: grpc.Metadata): Promise<any
 
   if (block.clockId) {
     return new Promise((resolve) => {
-      const client = new ClockServiceClient(host, creds);
+      const client = getGrpcClient(ClockServiceClient);
       const req = new GetClockRequest();
       req.setId(block.clockId);
       client.getClock(req, metadata, (err: any, res: any) => {
@@ -56,7 +53,7 @@ async function fetchWidgetData(block: any, metadata: grpc.Metadata): Promise<any
 
   if (block.webviewId) {
     return new Promise((resolve) => {
-      const client = new WebviewServiceClient(host, creds);
+      const client = getGrpcClient(WebviewServiceClient);
       const req = new GetWebviewRequest();
       req.setId(block.webviewId);
       client.getWebview(req, metadata, (err: any, res: any) => {
@@ -68,7 +65,7 @@ async function fetchWidgetData(block: any, metadata: grpc.Metadata): Promise<any
 
   if (block.liveStreamId) {
     return new Promise((resolve) => {
-      const client = new LiveStreamServiceClient(host, creds);
+      const client = getGrpcClient(LiveStreamServiceClient);
       const req = new GetLiveStreamRequest();
       req.setId(block.liveStreamId);
       client.getLiveStream(req, metadata, (err: any, res: any) => {

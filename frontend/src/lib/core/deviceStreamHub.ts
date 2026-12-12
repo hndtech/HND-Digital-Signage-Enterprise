@@ -1,6 +1,6 @@
 import { StreamServiceClient } from '@/lib/api/distribution/v1/stream/stream_grpc_pb';
 import { StreamClientMessage, HeartbeatPing } from '@/lib/api/distribution/v1/stream/stream.common_pb';
-import { getGrpcHost, getGrpcCredentials } from '@/lib/core/grpcClient';
+import { getGrpcClient } from '@/lib/core/grpcClient';
 
 type DeviceListener = (data: any) => void;
 
@@ -68,7 +68,7 @@ function startGlobalBackendStreamBridge() {
 
   const connect = () => {
     try {
-      const client = new StreamServiceClient(getGrpcHost(), getGrpcCredentials());
+      const client = getGrpcClient(StreamServiceClient);
       const call = client.displayStream();
 
       const sendPing = () => {

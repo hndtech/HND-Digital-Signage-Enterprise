@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MediaServiceClient } from '@/lib/api/studio/v1/media/media_grpc_pb';
 import { StreamMediaFileRequest, StreamMediaFileResponse } from '@/lib/api/studio/v1/media/media.common_pb';
-import { getGrpcHost, getGrpcCredentials } from '@/lib/core/grpcClient';
+import { getGrpcClient } from '@/lib/core/grpcClient';
 
 export async function GET(
   req: NextRequest,
@@ -9,7 +9,7 @@ export async function GET(
 ) {
   const { filename: paramFilename } = await params;
   const filename = decodeURIComponent(paramFilename);
-  const client = new MediaServiceClient(getGrpcHost(), getGrpcCredentials());
+  const client = getGrpcClient(MediaServiceClient);
 
   const dataRequest = new StreamMediaFileRequest();
   dataRequest.setFilename(filename);

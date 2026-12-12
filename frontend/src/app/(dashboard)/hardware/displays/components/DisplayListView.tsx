@@ -43,17 +43,26 @@ export default function DisplayListView() {
   useEffect(() => {
     loadData();
     let isFetching = false;
-    const timer = setInterval(async () => {
-      if (isFetching) return;
+    const pollIntervalMs = isSseConnected ? 30000 : 5000;
+    const runRefresh = async () => {
+      if (isFetching || (typeof document !== 'undefined' && document.hidden)) return;
       isFetching = true;
       try {
         await loadData();
       } finally {
         isFetching = false;
       }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [loadData]);
+    };
+    const timer = setInterval(runRefresh, pollIntervalMs);
+    const onVisibility = () => {
+      if (!document.hidden) void runRefresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [loadData, isSseConnected]);
 
   // Realtime Fleet Observability via Server-Sent Events (SSE)
   useEffect(() => {

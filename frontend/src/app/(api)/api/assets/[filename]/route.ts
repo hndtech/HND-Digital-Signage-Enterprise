@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MediaServiceClient } from '@/lib/api/studio/v1/media/media_grpc_pb';
 import { StreamMediaFileRequest, StreamMediaFileResponse } from '@/lib/api/studio/v1/media/media.common_pb';
-import { getGrpcHost, getGrpcCredentials } from '@/lib/core/grpcClient';
+import { getGrpcClient } from '@/lib/core/grpcClient';
 
 /**
  * Serve media files via gRPC streaming with full HTTP Range Request support.
@@ -26,7 +26,7 @@ export async function GET(
   const filename = decodeURIComponent(paramFilename);
   const rangeHeader = req.headers.get('range');
 
-  const client = new MediaServiceClient(getGrpcHost(), getGrpcCredentials());
+  const client = getGrpcClient(MediaServiceClient);
 
   // Parse requested range (if present)
   let requestedStart = 0;
