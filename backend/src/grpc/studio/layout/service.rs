@@ -1,4 +1,5 @@
 use sqlx::PgPool;
+use std::collections::HashMap;
 use std::str::FromStr;
 use tonic::{Request, Response, Status};
 use uuid::Uuid;
@@ -158,8 +159,7 @@ impl LayoutServiceTrait for LayoutServiceImpl {
         request: Request<ListLayoutsRequest>,
     ) -> Result<Response<ListLayoutsResponse>, Status> {
         let claims = crate::grpc::middleware::require_permission(&request, "can_view_layouts")?;
-        let corp_id = claims.active_corporation_id().and_then(|s| Uuid::from_str(s).ok());
-        let _ = LayoutService::list_layouts(&self.pool, corp_id);
+        let corp_id = claims.active_corporation_id().and_then(|s| Uuid::parse_str(s).ok());
         let req = request.into_inner();
 
         let search_pattern = req
@@ -222,29 +222,72 @@ impl LayoutServiceTrait for LayoutServiceImpl {
         .await
         .map_err(|e| Status::internal(e.to_string()))?;
 
-        let mut items = Vec::new();
+        let layout_ids: Vec<Uuid> = layouts.iter().map(|l| l.id).collect();
+        let orientation_ids: Vec<Uuid> = layouts
+            .iter()
+            .filter_map(|l| l.orientation_id)
+            .collect();
+
+        let mut orientations_map: HashMap<Uuid, crate::modules::common::orientation::model::OrientationEntity> = HashMap::new();
+        if !orientation_ids.is_empty() {
+            if let Ok(orientations) = sqlx::query_as::<_, crate::modules::common::orientation::model::OrientationEntity>(
+                "SELECT * FROM common_orientations WHERE id = ANY($1)"
+            )
+            .bind(&orientation_ids)
+            .fetch_all(&self.pool)
+            .await
+            {
+                for o in orientations {
+                    orientations_map.insert(o.id, o);
+                }
+            }
+        }
+
+        let mut layers_by_layout = crate::modules::studio::layout::repositories::LayoutRepository::get_layers_by_layout_ids(&self.pool, &layout_ids)
+            .await
+            .map_err(|e| Status::internal(e.to_string()))?;
+
+        let mut latest_hash_map: HashMap<Uuid, String> = HashMap::new();
+        let mut scheduled_hash_map: HashMap<Uuid, String> = HashMap::new();
+        if !layout_ids.is_empty() {
+            if let Ok(rows) = sqlx::query_as::<_, (Uuid, String)>(
+                "SELECT DISTINCT ON (layout_id) layout_id, version_hash FROM studio_layout_history WHERE layout_id = ANY($1) ORDER BY layout_id, created_at DESC"
+            )
+            .bind(&layout_ids)
+            .fetch_all(&self.pool)
+            .await
+            {
+                for (lid, hash) in rows {
+                    latest_hash_map.insert(lid, hash);
+                }
+            }
+
+            if let Ok(rows) = sqlx::query_as::<_, (Uuid, String)>(
+                "SELECT DISTINCT ON (layout_id) layout_id, version_hash FROM studio_schedule_events WHERE layout_id = ANY($1) AND version_hash IS NOT NULL ORDER BY layout_id, created_at DESC"
+            )
+            .bind(&layout_ids)
+            .fetch_all(&self.pool)
+            .await
+            {
+                for (lid, hash) in rows {
+                    scheduled_hash_map.insert(lid, hash);
+                }
+            }
+        }
+
+        let mut items = Vec::with_capacity(layouts.len());
         for l in layouts {
-            let dto = LayoutService::get_layout_by_id(&self.pool, l.id)
-                .await
-                .map_err(|e| Status::internal(e.to_string()))?;
-            let mut proto_l = Self::map_layout_with_layers(dto);
+            let lid = l.id;
+            let orientation = l.orientation_id.and_then(|oid| orientations_map.get(&oid).cloned());
+            let layers = layers_by_layout.remove(&lid).unwrap_or_default();
+            let mut proto_l = Self::map_layout_with_layers(LayoutWithLayersDto {
+                layout: l,
+                orientation,
+                layers,
+            });
 
-            let latest_hash = sqlx::query_scalar::<_, String>(
-                "SELECT version_hash FROM studio_layout_history WHERE layout_id = $1 ORDER BY created_at DESC LIMIT 1"
-            )
-            .bind(l.id)
-            .fetch_optional(&self.pool)
-            .await
-            .unwrap_or(None);
-
-            let scheduled_hash = sqlx::query_scalar::<_, String>(
-                "SELECT version_hash FROM studio_schedule_events WHERE layout_id = $1 AND version_hash IS NOT NULL ORDER BY created_at DESC LIMIT 1"
-            )
-            .bind(l.id)
-            .fetch_optional(&self.pool)
-            .await
-            .unwrap_or(None);
-
+            let latest_hash = latest_hash_map.remove(&lid);
+            let scheduled_hash = scheduled_hash_map.remove(&lid);
             let is_synced = match (&latest_hash, &scheduled_hash) {
                 (Some(lh), Some(sh)) => !lh.is_empty() && lh == sh,
                 _ => false,
