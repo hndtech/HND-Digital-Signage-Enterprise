@@ -50,6 +50,7 @@ export default function EditIotDevicePage() {
   const [savedMappings, setSavedMappings] = useState<IotPinMapping[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [testingPin, setTestingPin] = useState<number | null>(null);
   const [testMessage, setTestMessage] = useState('');
   const [error, setError] = useState('');
@@ -125,12 +126,15 @@ export default function EditIotDevicePage() {
   };
 
   const remove = async () => {
-    if (!device || !window.confirm(`Hapus perangkat ${device.deviceUid}?`)) return;
+    if (!device || deleting || !window.confirm(`Hapus perangkat ${device.deviceUid}?`)) return;
+    setDeleting(true);
+    setError('');
     try {
       await deleteIotDevice(device.id);
       router.push('/hardware/iot/devices');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Gagal menghapus perangkat.');
+      setDeleting(false);
     }
   };
 
@@ -154,13 +158,20 @@ export default function EditIotDevicePage() {
         <button
           type="button"
           className="btn btn-outline iot-icon-button iot-icon-button-danger"
+          disabled={deleting}
           onClick={() => void remove()}
-          aria-label="Hapus perangkat"
-          title="Hapus perangkat"
+          aria-label={deleting ? 'Menghapus perangkat...' : 'Hapus perangkat'}
+          title={deleting ? 'Menghapus perangkat...' : 'Hapus perangkat'}
         >
-          <Trash2 size={18} />
+          {deleting ? <LoaderCircle size={18} className="animate-spin" /> : <Trash2 size={18} />}
         </button>
       </div>
+
+      {error && (
+        <p role="alert" style={{ margin: 0, padding: '10px 12px', borderRadius: 'var(--radius-md)', color: 'var(--accent-rose)', background: 'color-mix(in srgb, var(--accent-rose) 10%, transparent)', fontSize: '0.82rem' }}>
+          {error}
+        </p>
+      )}
 
       <section className="card-elevated" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>

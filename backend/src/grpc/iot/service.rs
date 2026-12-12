@@ -480,13 +480,18 @@ impl IotDeviceServiceTrait for IotDeviceServiceImpl {
         .map_err(db_error)?
         .ok_or_else(|| Status::not_found("IoT device not found"))?;
 
-        request_pairing_reset(&device_uid).await?;
-
         sqlx::query("DELETE FROM iot_devices WHERE id = $1")
             .bind(id)
             .execute(&self.pool)
             .await
             .map_err(db_error)?;
+
+        // Best-effort MQTT reset in background so offline/unplugged ESP32 never blocks unbind
+        tokio::spawn(async move {
+            if let Err(err) = request_pairing_reset(&device_uid).await {
+                tracing::warn!("Best-effort IoT pairing reset skipped/failed for {device_uid}: {err}");
+            }
+        });
 
         Ok(Response::new(DeleteIotDeviceResponse { success: true }))
     }
