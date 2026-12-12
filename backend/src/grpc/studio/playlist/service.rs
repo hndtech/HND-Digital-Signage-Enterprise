@@ -136,13 +136,26 @@ impl PlaylistServiceTrait for PlaylistServiceImpl {
             .await
             .map_err(Status::from)?;
 
-        let mut items = Vec::new();
-        for p in playlists {
-            let dto = PlaylistService::get_playlist_by_id(&self.pool, p.id)
-                .await
-                .map_err(Status::from)?;
-            items.push(Self::map_playlist_with_items(dto));
-        }
+        let playlist_ids: Vec<Uuid> = playlists.iter().map(|p| p.id).collect();
+        let mut items_by_playlist = crate::modules::studio::playlist::repositories::PlaylistRepository::get_items_by_playlist_ids(
+            &self.pool,
+            &playlist_ids,
+        )
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let items = playlists
+            .into_iter()
+            .map(|p| {
+                let pl_items = items_by_playlist.remove(&p.id).unwrap_or_default();
+                let total_duration_seconds: i32 = pl_items.iter().map(|i| i.duration_seconds).sum();
+                Self::map_playlist_with_items(PlaylistWithItemsDto {
+                    playlist: p,
+                    items: pl_items,
+                    total_duration_seconds,
+                })
+            })
+            .collect();
 
         Ok(Response::new(ListPlaylistsResponse {
             items,

@@ -106,48 +106,6 @@ impl ScheduleServiceImpl {
         Self { pool, stream_manager }
     }
 
-    async fn has_active_targets(&self, schedule_id: Uuid) -> bool {
-        let has_device: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM hardware_devices WHERE schedule_id = $1)",
-        )
-        .bind(schedule_id)
-        .fetch_one(&self.pool)
-        .await
-        .unwrap_or(false);
-        if has_device {
-            return true;
-        }
-        sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM hardware_display_groups WHERE schedule_id = $1)",
-        )
-        .bind(schedule_id)
-        .fetch_one(&self.pool)
-        .await
-        .unwrap_or(false)
-    }
-
-    async fn resolve_schedule_timezone(&self, schedule_id: Uuid) -> chrono_tz::Tz {
-        let tz_str: Option<String> = sqlx::query_scalar(
-            r#"
-            SELECT timezone FROM hardware_devices
-            WHERE schedule_id = $1
-               OR display_group_id IN (SELECT id FROM hardware_display_groups WHERE schedule_id = $1)
-            ORDER BY updated_at DESC
-            LIMIT 1
-            "#,
-        )
-        .bind(schedule_id)
-        .fetch_optional(&self.pool)
-        .await
-        .ok()
-        .flatten();
-
-        tz_str
-            .as_deref()
-            .and_then(|s| s.parse::<chrono_tz::Tz>().ok())
-            .unwrap_or(chrono_tz::Asia::Jakarta)
-    }
-
     fn pick_current_active_event_id(
         rows: &[ScheduleEventWithLayoutRow],
         tz: chrono_tz::Tz,
@@ -186,7 +144,16 @@ impl ScheduleServiceImpl {
         best.map(|(_, _, id)| id)
     }
 
-    async fn fetch_events(&self, schedule_id: Uuid) -> Vec<ScheduleEvent> {
+    async fn fetch_events_batch(
+        &self,
+        schedule_ids: &[Uuid],
+    ) -> std::collections::HashMap<Uuid, Vec<ScheduleEvent>> {
+        let mut result: std::collections::HashMap<Uuid, Vec<ScheduleEvent>> =
+            std::collections::HashMap::new();
+        if schedule_ids.is_empty() {
+            return result;
+        }
+
         let rows = sqlx::query_as::<_, ScheduleEventWithLayoutRow>(
             r#"
             SELECT 
@@ -195,41 +162,102 @@ impl ScheduleServiceImpl {
                 se.start_date, se.end_date, se.created_at
             FROM studio_schedule_events se
             LEFT JOIN studio_layouts l ON l.id = se.layout_id
-            WHERE se.schedule_id = $1
+            WHERE se.schedule_id = ANY($1)
             ORDER BY se.priority DESC, se.created_at DESC
             "#,
         )
-        .bind(schedule_id)
+        .bind(schedule_ids)
         .fetch_all(&self.pool)
         .await
         .unwrap_or_default();
 
-        let active_event_id = if self.has_active_targets(schedule_id).await {
-            let tz = self.resolve_schedule_timezone(schedule_id).await;
-            Self::pick_current_active_event_id(&rows, tz)
-        } else {
-            None
-        };
+        let active_targets: std::collections::HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
+            r#"
+            SELECT schedule_id FROM hardware_devices WHERE schedule_id = ANY($1)
+            UNION
+            SELECT schedule_id FROM hardware_display_groups WHERE schedule_id = ANY($1)
+            "#,
+        )
+        .bind(schedule_ids)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
 
-        rows.into_iter()
-            .map(|r| {
-                let is_current_active = active_event_id == Some(r.id);
-                ScheduleEvent {
-                    id: r.id.to_string(),
-                    schedule_id: r.schedule_id.to_string(),
-                    layout_id: r.layout_id.to_string(),
-                    layout_name: r.layout_name.unwrap_or_else(|| "Layout".to_string()),
-                    start_time: r.start_time.format("%H:%M:%S").to_string(),
-                    end_time: r.end_time.format("%H:%M:%S").to_string(),
-                    days_of_week: r.days_of_week,
-                    priority: r.priority,
-                    created_at: r.created_at.to_rfc3339(),
-                    start_date: r.start_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                    end_date: r.end_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                    is_current_active,
-                }
-            })
-            .collect()
+        let tz_rows: Vec<(Uuid, String)> = sqlx::query_as(
+            r#"
+            SELECT DISTINCT ON (sid) sid, timezone
+            FROM (
+                SELECT schedule_id AS sid, timezone, updated_at
+                FROM hardware_devices
+                WHERE schedule_id = ANY($1)
+                UNION ALL
+                SELECT g.schedule_id AS sid, d.timezone, d.updated_at
+                FROM hardware_devices d
+                JOIN hardware_display_groups g ON d.display_group_id = g.id
+                WHERE g.schedule_id = ANY($1)
+            ) t
+            ORDER BY sid, updated_at DESC
+            "#,
+        )
+        .bind(schedule_ids)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default();
+
+        let mut tz_map: std::collections::HashMap<Uuid, chrono_tz::Tz> =
+            std::collections::HashMap::new();
+        for (sid, tz_str) in tz_rows {
+            if let Ok(tz) = tz_str.parse::<chrono_tz::Tz>() {
+                tz_map.insert(sid, tz);
+            }
+        }
+
+        let mut rows_by_schedule: std::collections::HashMap<Uuid, Vec<ScheduleEventWithLayoutRow>> =
+            std::collections::HashMap::new();
+        for r in rows {
+            rows_by_schedule.entry(r.schedule_id).or_default().push(r);
+        }
+
+        for (sid, s_rows) in rows_by_schedule {
+            let active_event_id = if active_targets.contains(&sid) {
+                let tz = tz_map.get(&sid).copied().unwrap_or(chrono_tz::Asia::Jakarta);
+                Self::pick_current_active_event_id(&s_rows, tz)
+            } else {
+                None
+            };
+
+            let events = s_rows
+                .into_iter()
+                .map(|r| {
+                    let is_current_active = active_event_id == Some(r.id);
+                    ScheduleEvent {
+                        id: r.id.to_string(),
+                        schedule_id: r.schedule_id.to_string(),
+                        layout_id: r.layout_id.to_string(),
+                        layout_name: r.layout_name.unwrap_or_else(|| "Layout".to_string()),
+                        start_time: r.start_time.format("%H:%M:%S").to_string(),
+                        end_time: r.end_time.format("%H:%M:%S").to_string(),
+                        days_of_week: r.days_of_week,
+                        priority: r.priority,
+                        created_at: r.created_at.to_rfc3339(),
+                        start_date: r.start_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                        end_date: r.end_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                        is_current_active,
+                    }
+                })
+                .collect();
+
+            result.insert(sid, events);
+        }
+
+        result
+    }
+
+    async fn fetch_events(&self, schedule_id: Uuid) -> Vec<ScheduleEvent> {
+        let mut map = self.fetch_events_batch(&[schedule_id]).await;
+        map.remove(&schedule_id).unwrap_or_default()
     }
 
     fn map_entity(entity: ScheduleEntity) -> Schedule {
@@ -455,19 +483,24 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                 .await
                 .map_err(|e| Status::internal(format!("Database error listing schedules: {e}")))?;
 
-            // Cache active event ID per schedule_id so we evaluate each schedule container once
-            let mut active_event_by_schedule: std::collections::HashMap<Uuid, Option<Uuid>> =
-                std::collections::HashMap::new();
-            for row in &rows {
-                if !active_event_by_schedule.contains_key(&row.schedule_id) {
-                    let events = self.fetch_events(row.schedule_id).await;
+            // Cache active event ID per schedule_id in one batch so we evaluate each schedule container once
+            let schedule_ids: Vec<Uuid> = rows
+                .iter()
+                .map(|r| r.schedule_id)
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+            let events_by_schedule = self.fetch_events_batch(&schedule_ids).await;
+            let active_event_by_schedule: std::collections::HashMap<Uuid, Option<Uuid>> = events_by_schedule
+                .into_iter()
+                .map(|(sid, events)| {
                     let active_id = events
                         .into_iter()
                         .find(|e| e.is_current_active)
                         .and_then(|e| Uuid::parse_str(&e.id).ok());
-                    active_event_by_schedule.insert(row.schedule_id, active_id);
-                }
-            }
+                    (sid, active_id)
+                })
+                .collect();
 
             let items = rows
                 .into_iter()
@@ -522,13 +555,18 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
             .await
             .map_err(Status::from)?;
 
-        let mut items = Vec::new();
-        for s in schedules {
-            let id = s.id;
-            let mut proto_s = Self::map_entity(s);
-            proto_s.events = self.fetch_events(id).await;
-            items.push(proto_s);
-        }
+        let schedule_ids: Vec<Uuid> = schedules.iter().map(|s| s.id).collect();
+        let mut events_by_schedule = self.fetch_events_batch(&schedule_ids).await;
+
+        let items = schedules
+            .into_iter()
+            .map(|s| {
+                let id = s.id;
+                let mut proto_s = Self::map_entity(s);
+                proto_s.events = events_by_schedule.remove(&id).unwrap_or_default();
+                proto_s
+            })
+            .collect();
 
         Ok(Response::new(ListSchedulesResponse {
             items,

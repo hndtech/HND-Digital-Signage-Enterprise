@@ -66,6 +66,90 @@ impl AlbumServiceImpl {
         Self { pool }
     }
 
+    async fn fetch_album_details_batch(&self, albums: Vec<AlbumRow>) -> Result<Vec<AlbumDetail>, Status> {
+        if albums.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let album_ids: Vec<Uuid> = albums.iter().map(|a| a.id).collect();
+        let photo_rows = sqlx::query_as::<_, AlbumPhotoRow>(
+            r#"
+            SELECT p.id, p.album_id, p.media_item_id, p.order_index, p.caption, p.price_tag, p.created_at,
+                   m.name AS media_name, m.original_filename, m.file_path, m.public_url, m.file_size_bytes,
+                   m.mime_type, m.sha256_hash, m.media_type, m.width, m.height, m.duration_seconds,
+                   m.thumbnail_url, m.created_at AS media_created_at, m.updated_at AS media_updated_at
+            FROM components_album_photos p
+            JOIN studio_media_items m ON m.id = p.media_item_id
+            WHERE p.album_id = ANY($1)
+            ORDER BY p.order_index ASC, p.created_at ASC
+            "#
+        )
+        .bind(&album_ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let duration_by_album: std::collections::HashMap<Uuid, i32> =
+            albums.iter().map(|a| (a.id, a.slide_duration_seconds)).collect();
+
+        let mut photos_by_album: std::collections::HashMap<Uuid, Vec<AlbumPhoto>> =
+            std::collections::HashMap::new();
+        for p in photo_rows {
+            let slide_dur = duration_by_album.get(&p.album_id).copied().unwrap_or(5);
+            let media_type = match p.media_type.to_lowercase().as_str() {
+                "image" => crate::grpc::proto::studio::v1::media::MediaType::Image as i32,
+                "video" => crate::grpc::proto::studio::v1::media::MediaType::Video as i32,
+                "web" => crate::grpc::proto::studio::v1::media::MediaType::Web as i32,
+                "audio" => crate::grpc::proto::studio::v1::media::MediaType::Audio as i32,
+                _ => crate::grpc::proto::studio::v1::media::MediaType::Unspecified as i32,
+            };
+            photos_by_album.entry(p.album_id).or_default().push(AlbumPhoto {
+                id: p.id.to_string(),
+                album_id: p.album_id.to_string(),
+                media_item_id: p.media_item_id.to_string(),
+                order_index: p.order_index,
+                caption: p.caption.unwrap_or_default(),
+                duration_seconds: slide_dur,
+                created_at: p.created_at.to_rfc3339(),
+                media_item: Some(crate::grpc::proto::studio::v1::media::MediaItem {
+                    id: p.media_item_id.to_string(),
+                    name: p.media_name,
+                    original_filename: p.original_filename,
+                    file_path: p.file_path,
+                    public_url: p.public_url,
+                    file_size_bytes: p.file_size_bytes,
+                    mime_type: p.mime_type,
+                    sha256_hash: p.sha256_hash,
+                    media_type,
+                    width: p.width,
+                    height: p.height,
+                    duration_seconds: p.duration_seconds,
+                    thumbnail_url: p.thumbnail_url.unwrap_or_default(),
+                    created_at: p.media_created_at.to_rfc3339(),
+                    updated_at: p.media_updated_at.to_rfc3339(),
+                }),
+                price_tag: p.price_tag,
+            });
+        }
+
+        Ok(albums
+            .into_iter()
+            .map(|album| {
+                let photos = photos_by_album.remove(&album.id).unwrap_or_default();
+                AlbumDetail {
+                    id: album.id.to_string(),
+                    name: album.name,
+                    description: album.description.unwrap_or_default(),
+                    transition_effect: album.transition_effect,
+                    slide_duration_seconds: album.slide_duration_seconds,
+                    photos,
+                    created_at: album.created_at.to_rfc3339(),
+                    updated_at: album.updated_at.to_rfc3339(),
+                }
+            })
+            .collect())
+    }
+
     async fn fetch_album_detail(&self, id: Uuid, corp_id: Option<Uuid>) -> Result<AlbumDetail, Status> {
         let album = if let Some(cid) = corp_id {
             sqlx::query_as::<_, AlbumRow>(
@@ -241,17 +325,17 @@ impl AlbumServiceTrait for AlbumServiceImpl {
         let req = request.into_inner();
         let search = format!("%{}%", req.search);
 
-        let rows = if let Some(cid) = corp_id {
-            sqlx::query_as::<_, (Uuid,)>(
-                "SELECT id FROM components_albums WHERE corporation_id = $1 AND name ILIKE $2 ORDER BY created_at DESC LIMIT 50"
+        let albums = if let Some(cid) = corp_id {
+            sqlx::query_as::<_, AlbumRow>(
+                "SELECT id, name, description, transition_effect, slide_duration_seconds, created_at, updated_at FROM components_albums WHERE corporation_id = $1 AND name ILIKE $2 ORDER BY created_at DESC LIMIT 50"
             )
             .bind(cid)
             .bind(&search)
             .fetch_all(&self.pool)
             .await
         } else {
-            sqlx::query_as::<_, (Uuid,)>(
-                "SELECT id FROM components_albums WHERE name ILIKE $1 ORDER BY created_at DESC LIMIT 50"
+            sqlx::query_as::<_, AlbumRow>(
+                "SELECT id, name, description, transition_effect, slide_duration_seconds, created_at, updated_at FROM components_albums WHERE name ILIKE $1 ORDER BY created_at DESC LIMIT 50"
             )
             .bind(&search)
             .fetch_all(&self.pool)
@@ -259,10 +343,7 @@ impl AlbumServiceTrait for AlbumServiceImpl {
         }
         .map_err(|e| Status::internal(e.to_string()))?;
 
-        let mut items = Vec::new();
-        for r in rows {
-            items.push(self.fetch_album_detail(r.0, corp_id).await?);
-        }
+        let items = self.fetch_album_details_batch(albums).await?;
 
         Ok(Response::new(ListAlbumsResponse {
             items,

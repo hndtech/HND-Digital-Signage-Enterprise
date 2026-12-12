@@ -31,11 +31,6 @@ impl LayoutService {
         Ok(LayoutWithLayersDto { layout, orientation, layers })
     }
 
-    pub async fn list_layouts(pool: &DbPool, corporation_id: Option<Uuid>) -> Result<Vec<LayoutEntity>, AppError> {
-        let layouts = LayoutRepository::find_all(pool, corporation_id).await?;
-        Ok(layouts)
-    }
-
     pub async fn update_layout(
         pool: &DbPool,
         id: Uuid,

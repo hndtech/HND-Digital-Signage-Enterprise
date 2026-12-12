@@ -48,25 +48,6 @@ impl LayoutRepository {
         Ok(layout)
     }
 
-    pub async fn find_all(pool: &DbPool, corporation_id: Option<Uuid>) -> Result<Vec<LayoutEntity>, sqlx::Error> {
-        let layouts = if let Some(corp_id) = corporation_id {
-            sqlx::query_as::<_, LayoutEntity>(
-                "SELECT * FROM studio_layouts WHERE corporation_id = $1 ORDER BY name ASC",
-            )
-            .bind(corp_id)
-            .fetch_all(pool)
-            .await?
-        } else {
-            sqlx::query_as::<_, LayoutEntity>(
-                "SELECT * FROM studio_layouts ORDER BY name ASC",
-            )
-            .fetch_all(pool)
-            .await?
-        };
-
-        Ok(layouts)
-    }
-
     pub async fn update(
         pool: &DbPool,
         id: Uuid,

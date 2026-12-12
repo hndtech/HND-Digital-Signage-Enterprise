@@ -3,6 +3,7 @@ use super::model::{
     PlaylistItemWithMediaDto, UpdatePlaylistDto,
 };
 use crate::db::DbPool;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 pub struct PlaylistRepository;
@@ -101,10 +102,15 @@ impl PlaylistRepository {
         Ok(result.rows_affected() > 0)
     }
 
-    pub async fn get_items(
+    pub async fn get_items_by_playlist_ids(
         pool: &DbPool,
-        playlist_id: Uuid,
-    ) -> Result<Vec<PlaylistItemWithMediaDto>, sqlx::Error> {
+        playlist_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, Vec<PlaylistItemWithMediaDto>>, sqlx::Error> {
+        let mut by_playlist: HashMap<Uuid, Vec<PlaylistItemWithMediaDto>> = HashMap::new();
+        if playlist_ids.is_empty() {
+            return Ok(by_playlist);
+        }
+
         let rows = sqlx::query_as::<_, PlaylistItemWithMediaDto>(
             r#"
             SELECT 
@@ -120,15 +126,27 @@ impl PlaylistRepository {
                 pi.is_muted
             FROM studio_playlist_items pi
             JOIN studio_media_items m ON m.id = pi.media_item_id
-            WHERE pi.playlist_id = $1
+            WHERE pi.playlist_id = ANY($1)
             ORDER BY pi.position ASC
             "#,
         )
-        .bind(playlist_id)
+        .bind(playlist_ids)
         .fetch_all(pool)
         .await?;
 
-        Ok(rows)
+        for row in rows {
+            by_playlist.entry(row.playlist_id).or_default().push(row);
+        }
+
+        Ok(by_playlist)
+    }
+
+    pub async fn get_items(
+        pool: &DbPool,
+        playlist_id: Uuid,
+    ) -> Result<Vec<PlaylistItemWithMediaDto>, sqlx::Error> {
+        let mut map = Self::get_items_by_playlist_ids(pool, &[playlist_id]).await?;
+        Ok(map.remove(&playlist_id).unwrap_or_default())
     }
 
     pub async fn add_item(
