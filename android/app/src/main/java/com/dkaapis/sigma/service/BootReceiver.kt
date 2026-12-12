@@ -5,7 +5,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.UserManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
 
@@ -13,11 +16,37 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (!PlayerSettingsStorage(context).isKioskModeEnabled()) {
-            Log.d(TAG, "Autostart boot dilewati karena Mode Kiosk nonaktif.")
+        if (action !in ALLOWED_ACTIONS) return
+
+        // Hindari crash Credential-Encrypted SharedPreferences jika perangkat belum unlocked
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val userManager = context.getSystemService(UserManager::class.java)
+            if (userManager != null && !userManager.isUserUnlocked) {
+                Log.d(TAG, "Perangkat belum unlocked; autostart ditunda.")
+                return
+            }
+        }
+
+        val isKioskEnabled = runCatching {
+            PlayerSettingsStorage(context).isKioskModeEnabled()
+        }.getOrDefault(false)
+
+        if (!isKioskEnabled) {
+            Log.d(TAG, "Autostart ($action) dilewati karena Mode Kiosk nonaktif.")
             return
         }
         Log.i(TAG, "Menerima broadcast autostart perangkat: $action. Menyiapkan peluncuran HNDSigma Player...")
+
+        if (action == Intent.ACTION_BOOT_COMPLETED) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context.applicationContext,
+                    Intent(context.applicationContext, PlayerForegroundService::class.java)
+                )
+            }.onFailure {
+                Log.w(TAG, "Gagal memulai PlayerForegroundService saat boot: ${it.message}")
+            }
+        }
 
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -25,15 +54,15 @@ class BootReceiver : BroadcastReceiver() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
-        // 1. Coba peluncuran langsung (berhasil jika aplikasi adalah default launcher / kiosk)
+        // 1. Peluncuran langsung (berhasil jika default launcher, punya SYSTEM_ALERT_WINDOW, atau exemption boot)
         try {
             context.startActivity(launchIntent)
             Log.i(TAG, "startActivity PlayerActivity berhasil dipanggil.")
         } catch (e: Throwable) {
-            Log.w(TAG, "startActivity langsung dibatasi oleh sistem Android (${e.message}). Menggunakan fallback AlarmManager...")
+            Log.w(TAG, "startActivity langsung dibatasi sistem Android (${e.message}). Menggunakan fallback AlarmManager...")
         }
 
-        // 2. Jadwalkan kebangkitan via AlarmManager sebagai fallback (bypass pembatasan background activity di Android 10+)
+        // 2. Fallback AlarmManager inexact (aman tanpa izin SCHEDULE_EXACT_ALARM di Android 12–14+)
         try {
             val pendingIntent = PendingIntent.getActivity(
                 context.applicationContext,
@@ -54,6 +83,10 @@ class BootReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "HNDBootReceiver"
+        private val ALLOWED_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            "android.intent.action.QUICKBOOT_POWERON",
+            Intent.ACTION_MY_PACKAGE_REPLACED
+        )
     }
 }
-

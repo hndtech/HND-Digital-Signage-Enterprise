@@ -3,7 +3,10 @@ package com.dkaapis.sigma.presentation.player.settings
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -64,23 +67,13 @@ class PlayerSettingsDialog(
             }
         }
 
-        val btnAccessibility = dialog.findViewById<Button>(R.id.btnOpenAccessibilitySettings)
-        btnAccessibility?.visibility = if (payload.isKioskModeEnabled) View.VISIBLE else View.GONE
+        bindKioskControls(dialog, payload.isKioskModeEnabled)
 
         dialog.findViewById<SwitchCompat>(R.id.switchKioskMode)?.apply {
             isChecked = payload.isKioskModeEnabled
             setOnCheckedChangeListener { _, isChecked ->
                 payload.onKioskModeToggled(isChecked)
-                btnAccessibility?.visibility = if (isChecked) View.VISIBLE else View.GONE
-            }
-        }
-
-        btnAccessibility?.setOnClickListener {
-            runCatching {
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
+                bindKioskControls(dialog, isChecked)
             }
         }
 
@@ -106,6 +99,109 @@ class PlayerSettingsDialog(
         }
 
         dialog.show()
+    }
+
+    private fun bindKioskControls(dialog: BottomSheetDialog, enabled: Boolean) {
+        val container = dialog.findViewById<View>(R.id.layoutKioskActions) ?: return
+        if (!enabled) {
+            container.visibility = View.GONE
+            return
+        }
+        container.visibility = View.VISIBLE
+
+        val isDefaultHome = isDefaultHomeLauncher()
+        val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
+        dialog.findViewById<TextView>(R.id.tvKioskLauncherStatus)?.text = buildString {
+            append(if (isDefaultHome) "Launcher Default: Aktif" else "Launcher Default: Belum dipilih")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                append(if (hasOverlay) "  •  Overlay Autostart: Diizinkan" else "  •  Overlay Autostart: Belum diizinkan")
+            }
+        }
+
+        val homeIntent = resolveHomeLauncherIntent()
+        dialog.findViewById<Button>(R.id.btnSetDefaultLauncher)?.apply {
+            visibility = if (!isDefaultHome && homeIntent != null) View.VISIBLE else View.GONE
+            setOnClickListener {
+                homeIntent?.let { launchSettingsSafely(it) }
+            }
+        }
+
+        val overlayIntent = resolveOverlaySettingsIntent()
+        dialog.findViewById<Button>(R.id.btnGrantOverlayPermission)?.apply {
+            visibility = if (!hasOverlay && overlayIntent != null) View.VISIBLE else View.GONE
+            setOnClickListener {
+                overlayIntent?.let { launchSettingsSafely(it) }
+            }
+        }
+
+        val accessibilityIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        dialog.findViewById<Button>(R.id.btnOpenAccessibilitySettings)?.apply {
+            visibility = if (isIntentResolvable(accessibilityIntent)) View.VISIBLE else View.GONE
+            setOnClickListener {
+                launchSettingsSafely(accessibilityIntent)
+            }
+        }
+    }
+
+    private fun isDefaultHomeLauncher(): Boolean {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolveInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.resolveActivity(
+                    homeIntent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+        }.getOrNull()
+        return resolveInfo?.activityInfo?.packageName == context.packageName
+    }
+
+    private fun resolveHomeLauncherIntent(): Intent? {
+        val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (isIntentResolvable(homeSettings)) return homeSettings
+
+        val homeTarget = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        if (isIntentResolvable(homeTarget)) {
+            return Intent.createChooser(homeTarget, "Pilih Launcher Default").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        return null
+    }
+
+    private fun resolveOverlaySettingsIntent(): Intent? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val overlayIntent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.fromParts("package", context.packageName, null)
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (isIntentResolvable(overlayIntent)) return overlayIntent
+        }
+
+        val appDetails = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (isIntentResolvable(appDetails)) appDetails else null
+    }
+
+    private fun isIntentResolvable(intent: Intent): Boolean =
+        runCatching { intent.resolveActivity(context.packageManager) != null }.getOrDefault(false)
+
+    private fun launchSettingsSafely(intent: Intent) {
+        runCatching { context.startActivity(intent) }
     }
 
     fun updateAvailableAppUpdate(update: AppUpdate?) {

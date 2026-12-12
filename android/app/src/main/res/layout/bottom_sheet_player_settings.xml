@@ -230,20 +230,63 @@
                         android:focusable="true" />
                 </LinearLayout>
 
-                <Button
-                    android:id="@+id/btnOpenAccessibilitySettings"
+                <LinearLayout
+                    android:id="@+id/layoutKioskActions"
                     android:layout_width="match_parent"
-                    android:layout_height="36dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_btn_secondary"
-                    app:backgroundTint="@null"
-                    android:text="Buka Pengaturan Aksesibilitas TV"
-                    android:textAllCaps="false"
-                    android:textColor="@color/sheet_btn_secondary_text"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:visibility="gone"
-                    android:focusable="true" />
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvKioskLauncherStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/sheet_text_secondary"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/btnSetDefaultLauncher"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_btn_secondary"
+                        app:backgroundTint="@null"
+                        android:text="Jadikan Launcher Default (Home)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sheet_btn_secondary_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:focusable="true" />
+
+                    <Button
+                        android:id="@+id/btnGrantOverlayPermission"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_btn_secondary"
+                        app:backgroundTint="@null"
+                        android:text="Izinkan Autostart / Tampil di Atas Aplikasi"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sheet_btn_secondary_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:focusable="true" />
+
+                    <Button
+                        android:id="@+id/btnOpenAccessibilitySettings"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_btn_secondary"
+                        app:backgroundTint="@null"
+                        android:text="Buka Pengaturan Aksesibilitas TV"
+                        android:textAllCaps="false"
+                        android:textColor="@color/sheet_btn_secondary_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:focusable="true" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Screen Standby / Eco Mode Card -->
