@@ -15,6 +15,8 @@ data class PlayerSettingsPayload(
     val onProgressUploadToggled: (Boolean) -> Unit = {},
     val isKioskModeEnabled: Boolean = false,
     val onKioskModeToggled: (Boolean) -> Unit = {},
+    val displayRotationMode: String = "AUTO",
+    val onDisplayRotationChanged: (String) -> Unit = {},
     val onScreenSleepRequested: () -> Unit = {},
     val onExitAppRequested: () -> Unit = {},
     val onUnbindRequested: () -> Unit = {}

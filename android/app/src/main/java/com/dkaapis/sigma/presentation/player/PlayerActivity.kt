@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -118,6 +119,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
     private var activeQueueDataJson: String? = null
     private var lastDownloadProgressReportTime: Long = 0L
     private var hasActivePlayback: Boolean = false
+    private var currentManifest: Manifest? = null
     private var isQueueCallInProgress: Boolean = false
     private var isAppUpdateInProgress: Boolean = false
     private var appUpdateCheckJob: Job? = null
@@ -370,7 +372,41 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         }
     }
 
+    private fun resolveEffectiveRotation(manifest: Manifest): Int {
+        return when (playerSettingsStorage.getDisplayRotationMode()) {
+            PlayerSettingsStorage.ROTATION_0 -> 0
+            PlayerSettingsStorage.ROTATION_90 -> 90
+            PlayerSettingsStorage.ROTATION_180 -> 180
+            PlayerSettingsStorage.ROTATION_270 -> 270
+            else -> {
+                val dm = resources.displayMetrics
+                val isDeviceLandscape = dm.widthPixels > dm.heightPixels
+                val isManifestPortrait = manifest.canvasWidth > 0 &&
+                    manifest.canvasHeight > 0 &&
+                    manifest.canvasWidth < manifest.canvasHeight
+                if (isDeviceLandscape && isManifestPortrait) 90 else 0
+            }
+        }
+    }
+
+    private fun applyCanvasRotation(manifest: Manifest) {
+        val rotationDeg = resolveEffectiveRotation(manifest)
+        val dm = resources.displayMetrics
+        val rootW = (canvasLayout.parent as? ViewGroup)?.width?.takeIf { it > 0 } ?: dm.widthPixels
+        val rootH = (canvasLayout.parent as? ViewGroup)?.height?.takeIf { it > 0 } ?: dm.heightPixels
+
+        val params = if (rotationDeg == 90 || rotationDeg == 270) {
+            FrameLayout.LayoutParams(rootH, rootW, Gravity.CENTER)
+        } else {
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER)
+        }
+        canvasLayout.layoutParams = params
+        canvasLayout.rotation = rotationDeg.toFloat()
+    }
+
     private fun renderManifest(manifest: Manifest) {
+        currentManifest = manifest
+        applyCanvasRotation(manifest)
         activeQueueRenderer = null
         activeQueueDisplayId = ""
         activeQueueDataJson = null
@@ -960,6 +996,11 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
                 isKioskModeEnabled = playerSettingsStorage.isKioskModeEnabled(),
                 onKioskModeToggled = { enabled ->
                     playerSettingsStorage.setKioskModeEnabled(enabled)
+                },
+                displayRotationMode = playerSettingsStorage.getDisplayRotationMode(),
+                onDisplayRotationChanged = { mode ->
+                    playerSettingsStorage.setDisplayRotationMode(mode)
+                    currentManifest?.let(::renderManifest)
                 },
                 onScreenSleepRequested = {
                     sleep.setSleep(true, manual = true)

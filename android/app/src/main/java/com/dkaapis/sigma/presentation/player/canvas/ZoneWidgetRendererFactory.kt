@@ -34,7 +34,8 @@ class ZoneWidgetRendererFactory {
         albumSlides: List<AlbumSlidePayload>,
         onQueueCreated: (QueueZoneRenderer, queueId: String, widgetDataJson: String?) -> Unit,
         onDuckingChanged: (isDucked: Boolean) -> Unit,
-        onQueueTapNext: (counterNm: String) -> Unit
+        onQueueTapNext: (counterNm: String) -> Unit,
+        useTextureViewForLiveStream: Boolean = false
     ): View? {
         val jsonStr = block.widgetDataJson ?: "{}"
         return when (block.widgetType) {
@@ -80,7 +81,7 @@ class ZoneWidgetRendererFactory {
                 if (effectiveStreamId.isNotBlank() && !json.has("id")) {
                     json.put("id", effectiveStreamId)
                 }
-                val renderer = LiveStreamZoneRenderer(activity)
+                val renderer = LiveStreamZoneRenderer(activity, useTextureViewForLiveStream)
                 onLiveStreamCreated(renderer)
                 renderer.createView(parent, LiveStreamConfigPayload.fromJson(json))
             }

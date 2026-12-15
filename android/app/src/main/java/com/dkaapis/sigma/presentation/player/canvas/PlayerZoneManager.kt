@@ -51,13 +51,16 @@ class PlayerZoneManager {
         canvasLayout.virtualWidth = manifest.canvasWidth
         canvasLayout.virtualHeight = manifest.canvasHeight
 
+        val isRotated = canvasLayout.rotation != 0f
+        val isQuarterTurn = canvasLayout.rotation == 90f || canvasLayout.rotation == 270f
+        val rawW = activity.resources.displayMetrics.widthPixels.toFloat()
+        val rawH = activity.resources.displayMetrics.heightPixels.toFloat()
+        val targetW = if (isQuarterTurn) rawH else rawW
+        val targetH = if (isQuarterTurn) rawW else rawH
+
         val zoneViewPairs = mutableListOf<Pair<LayerZone, ZoneContainerView>>()
-        val initialScaleX = canvasLayout.virtualWidth.takeIf { it > 0 }?.let {
-            activity.resources.displayMetrics.widthPixels.toFloat() / it
-        } ?: 1.0f
-        val initialScaleY = canvasLayout.virtualHeight.takeIf { it > 0 }?.let {
-            activity.resources.displayMetrics.heightPixels.toFloat() / it
-        } ?: 1.0f
+        val initialScaleX = canvasLayout.virtualWidth.takeIf { it > 0 }?.let { targetW / it } ?: 1.0f
+        val initialScaleY = canvasLayout.virtualHeight.takeIf { it > 0 }?.let { targetH / it } ?: 1.0f
 
         val sortedZones = manifest.zones.sortedBy { it.zIndex }
         for ((index, zone) in sortedZones.withIndex()) {
@@ -84,7 +87,8 @@ class PlayerZoneManager {
                     },
                     onQueueCreated = payload.onQueueReady,
                     onDuckingChanged = payload.onDuckingChanged,
-                    onQueueTapNext = payload.onQueueTapNext
+                    onQueueTapNext = payload.onQueueTapNext,
+                    useTextureViewForLiveStream = isRotated
                 )
                 widgetView?.let {
                     zoneView.addView(it)
@@ -117,7 +121,7 @@ class PlayerZoneManager {
                         zone.width == manifest.canvasWidth &&
                         zone.height == manifest.canvasHeight &&
                         zone.borderRadius <= 0
-                    val useTextureView = !isFullscreenZone
+                    val useTextureView = !isFullscreenZone || isRotated
                     val view = renderer.createPlaylistView(
                         parent = zoneView,
                         playlist = videoItems,

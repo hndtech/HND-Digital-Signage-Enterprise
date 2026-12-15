@@ -30,6 +30,13 @@ class PlayerSettingsStorage(private val context: Context) {
         prefs.edit { putString(KEY_DISMISSED_APP_UPDATE_ID, updateId) }
     }
 
+    fun getDisplayRotationMode(): String =
+        prefs.getString(KEY_DISPLAY_ROTATION_MODE, ROTATION_AUTO) ?: ROTATION_AUTO
+
+    fun setDisplayRotationMode(mode: String) {
+        prefs.edit().putString(KEY_DISPLAY_ROTATION_MODE, mode).apply()
+    }
+
     fun isKioskModeEnabled(): Boolean =
         prefs.getBoolean(KEY_KIOSK_MODE_ENABLED, false)
 
@@ -73,5 +80,12 @@ class PlayerSettingsStorage(private val context: Context) {
         private const val KEY_PROGRESS_UPLOAD_ENABLED = "progress_upload_enabled"
         private const val KEY_DISMISSED_APP_UPDATE_ID = "dismissed_app_update_id"
         private const val KEY_KIOSK_MODE_ENABLED = "kiosk_mode_enabled"
+        private const val KEY_DISPLAY_ROTATION_MODE = "display_rotation_mode"
+
+        const val ROTATION_AUTO = "AUTO"
+        const val ROTATION_0 = "ROTATE_0"
+        const val ROTATION_90 = "ROTATE_90"
+        const val ROTATION_180 = "ROTATE_180"
+        const val ROTATION_270 = "ROTATE_270"
     }
 }

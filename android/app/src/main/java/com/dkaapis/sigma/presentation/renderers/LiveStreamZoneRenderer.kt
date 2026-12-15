@@ -36,7 +36,8 @@ import com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper
  * - Full Anti-Flapping State Machine & Zero-Copy Hardware Overlay rendering.
  */
 class LiveStreamZoneRenderer(
-    private val context: Context
+    private val context: Context,
+    private val useTextureView: Boolean = false
 ) {
     private var exoPlayer: ExoPlayer? = null
     private var playerView: PlayerView? = null
@@ -323,8 +324,13 @@ class LiveStreamZoneRenderer(
                 }
             exoPlayer = player
 
+            val playerLayoutRes = if (useTextureView) {
+                com.dkaapis.sigma.R.layout.item_video_player_texture
+            } else {
+                com.dkaapis.sigma.R.layout.item_video_player
+            }
             playerView = (android.view.LayoutInflater.from(context)
-                .inflate(com.dkaapis.sigma.R.layout.item_video_player, container, false) as PlayerView).apply {
+                .inflate(playerLayoutRes, container, false) as PlayerView).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT

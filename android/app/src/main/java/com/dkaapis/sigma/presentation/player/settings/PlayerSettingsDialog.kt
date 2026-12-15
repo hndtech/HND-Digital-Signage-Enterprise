@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.dkaapis.sigma.R
+import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.domain.model.AppUpdate
 import com.dkaapis.sigma.presentation.common.createExpandedSheet
 import com.dkaapis.sigma.presentation.player.settings.model.PlayerSettingsPayload
@@ -68,6 +69,7 @@ class PlayerSettingsDialog(
         }
 
         bindKioskControls(dialog, payload.isKioskModeEnabled)
+        bindRotationControls(dialog, payload.displayRotationMode, payload.onDisplayRotationChanged)
 
         dialog.findViewById<SwitchCompat>(R.id.switchKioskMode)?.apply {
             isChecked = payload.isKioskModeEnabled
@@ -99,6 +101,47 @@ class PlayerSettingsDialog(
         }
 
         dialog.show()
+    }
+
+    private fun bindRotationControls(
+        dialog: BottomSheetDialog,
+        initialMode: String,
+        onChanged: (String) -> Unit
+    ) {
+        val tvSummary = dialog.findViewById<TextView>(R.id.tvDisplayRotationSummary)
+        val btnSelect = dialog.findViewById<Button>(R.id.btnSelectDisplayRotation) ?: return
+        var currentMode = initialMode
+
+        val modes = listOf(
+            PlayerSettingsStorage.ROTATION_AUTO to "Auto Portrait (Otomatis untuk Smart TV)",
+            PlayerSettingsStorage.ROTATION_0 to "Normal (0° Landscape)",
+            PlayerSettingsStorage.ROTATION_90 to "Portrait Kanan (90°)",
+            PlayerSettingsStorage.ROTATION_180 to "Terbalik (180°)",
+            PlayerSettingsStorage.ROTATION_270 to "Portrait Kiri (270°)"
+        )
+
+        fun updateSummary(mode: String) {
+            val label = modes.firstOrNull { it.first == mode }?.second ?: modes.first().second
+            tvSummary?.text = "Mode saat ini: $label"
+        }
+
+        updateSummary(currentMode)
+
+        btnSelect.setOnClickListener {
+            val labels = modes.map { it.second }.toTypedArray()
+            val selectedIndex = modes.indexOfFirst { it.first == currentMode }.coerceAtLeast(0)
+            AlertDialog.Builder(context)
+                .setTitle("Pilih Rotasi Layar")
+                .setSingleChoiceItems(labels, selectedIndex) { alert, which ->
+                    val chosen = modes[which].first
+                    currentMode = chosen
+                    updateSummary(chosen)
+                    onChanged(chosen)
+                    alert.dismiss()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
     }
 
     private fun bindKioskControls(dialog: BottomSheetDialog, enabled: Boolean) {
