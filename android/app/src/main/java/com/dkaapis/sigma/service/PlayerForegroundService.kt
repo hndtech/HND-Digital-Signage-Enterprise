@@ -16,7 +16,8 @@ import com.dkaapis.sigma.data.local.TokenStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
 import com.dkaapis.sigma.presentation.player.stream.OnDeviceEventListener
 import com.dkaapis.sigma.presentation.player.stream.PlayerStreamManager
-import com.dkaapis.sigma.presentation.player.stream.model.EmergencyBroadcastPayload
+import com.dkaapis.sigma.presentation.player.stream.model.ChunkProgressModel
+import com.dkaapis.sigma.presentation.player.stream.model.QueueCallEventModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,6 +91,18 @@ class PlayerForegroundService : Service() {
         @Volatile private var onConnectedCallback: (() -> Unit)? = null
 
         private val serviceListener = object : OnDeviceEventListener {
+            override fun onChunkProgress(progress: ChunkProgressModel) {
+                activeListener?.onChunkProgress(progress)
+            }
+
+            override fun onChunkComplete(fileName: String, totalChunks: Int) {
+                activeListener?.onChunkComplete(fileName, totalChunks)
+            }
+
+            override fun onChunkCancelled(fileName: String) {
+                activeListener?.onChunkCancelled(fileName)
+            }
+
             override fun onReloadManifest() {
                 val listener = activeListener
                 if (listener != null) {
@@ -99,12 +112,12 @@ class PlayerForegroundService : Service() {
                 }
             }
 
-            override fun onCaptureScreenshot() {
-                activeListener?.onCaptureScreenshot()
-            }
-
             override fun onClearCache() {
                 activeListener?.onClearCache()
+            }
+
+            override fun onCaptureScreenshot() {
+                activeListener?.onCaptureScreenshot()
             }
 
             override fun onReboot() {
@@ -116,26 +129,33 @@ class PlayerForegroundService : Service() {
                 }
             }
 
-            override fun onRemoteSleep(sleep: Boolean) {
-                activeListener?.onRemoteSleep(sleep)
+            override fun onUnpair() {
+                activeListener?.onUnpair()
             }
 
-            override fun onQueueCommand(
-                command: String,
-                queueId: String,
-                ticketNum: String,
-                counterNm: String,
-                statusText: String
-            ) {
-                activeListener?.onQueueCommand(command, queueId, ticketNum, counterNm, statusText)
+            override fun onScreenSleep() {
+                activeListener?.onScreenSleep()
             }
 
-            override fun onEmergencyBroadcast(payload: EmergencyBroadcastPayload) {
-                activeListener?.onEmergencyBroadcast(payload)
+            override fun onScreenWake() {
+                val listener = activeListener
+                if (listener != null) {
+                    listener.onScreenWake()
+                } else {
+                    sharedAppContext?.let { launchPlayerFromBackground(it) }
+                }
             }
 
-            override fun onUnpaired() {
-                activeListener?.onUnpaired()
+            override fun onQueueCall(event: QueueCallEventModel) {
+                activeListener?.onQueueCall(event)
+            }
+
+            override fun onQueueReset(targetQueueId: String, resetToNumber: String) {
+                activeListener?.onQueueReset(targetQueueId, resetToNumber)
+            }
+
+            override fun onCounterStatusChanged(targetQueueId: String, counterName: String, status: String) {
+                activeListener?.onCounterStatusChanged(targetQueueId, counterName, status)
             }
         }
 
