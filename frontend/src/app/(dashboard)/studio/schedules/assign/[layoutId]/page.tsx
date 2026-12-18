@@ -297,9 +297,9 @@ export default function AssignSchedulePage() {
       setLoading(true);
       const [layoutData, deviceData, groupData, scheduleData] = await Promise.all([
         api.getLayout(params.layoutId),
-        api.getDevices({ limit: 1000 }),
-        api.getDisplayGroups({ limit: 1000 }),
-        api.getSchedules({ limit: 1000 }),
+        api.getDevices({ limit: 250 }),
+        api.getDisplayGroups({ limit: 250 }),
+        api.getSchedules({ limit: 250 }),
       ]);
       setLayout(layoutData);
       setScheduleName((current) => current || `Rundown: ${layoutData.name}`);

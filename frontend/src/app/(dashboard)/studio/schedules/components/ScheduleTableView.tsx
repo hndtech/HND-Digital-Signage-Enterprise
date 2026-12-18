@@ -101,8 +101,8 @@ export default function ScheduleTableView() {
   const loadTargets = useCallback(async () => {
     try {
       const [deviceRes, groupRes] = await Promise.all([
-        api.getDevices({ limit: 1000 }),
-        api.getDisplayGroups({ limit: 1000 }),
+        api.getDevices({ limit: 250 }),
+        api.getDisplayGroups({ limit: 250 }),
       ]);
       setDevices(deviceRes.data);
       setDisplayGroups(groupRes.data);
@@ -217,7 +217,7 @@ export default function ScheduleTableView() {
 
     try {
       setDeleting(true);
-      const allRes = await api.getSchedules({ limit: 1000 });
+      const allRes = await api.getSchedules({ limit: 250 });
       const idsToDelete = [...new Set(allRes.data.map((s) => s.id))];
       await Promise.all(idsToDelete.map((id) => api.deleteSchedule(id)));
       setSelectedRowKeys([]);

@@ -142,9 +142,9 @@ export function ScheduleDetailProvider({
       if (!silent) setLoading(true);
       const [sched, devRes, grpRes, allMediaRes] = await Promise.all([
         api.getSchedule(scheduleId),
-        api.getDevices({ limit: 1000 }),
-        api.getDisplayGroups({ limit: 1000 }),
-        api.getMedia({ limit: 1000 }).catch(() => ({ data: [], total: 0 })),
+        api.getDevices({ limit: 250 }),
+        api.getDisplayGroups({ limit: 250 }),
+        api.getMedia({ limit: 250 }).catch(() => ({ data: [], total: 0 })),
       ]);
       setSchedule(sched);
 
@@ -164,7 +164,7 @@ export function ScheduleDetailProvider({
       if (primaryLayoutId) {
         const [layoutRes, playlistsRes] = await Promise.all([
           api.getLayout(primaryLayoutId).catch(() => null),
-          api.getPlaylists({ limit: 1000 }).catch(() => ({ data: [], total: 0 })),
+          api.getPlaylists({ limit: 250 }).catch(() => ({ data: [], total: 0 })),
         ]);
         setLayoutDetails(layoutRes);
 

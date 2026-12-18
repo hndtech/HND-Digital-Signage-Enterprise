@@ -29,8 +29,8 @@ export default function EditDisplayGroupPage() {
         setLoading(true);
         const [groupData, layoutsData, schedulesData] = await Promise.all([
           api.getDisplayGroups({ search: '' }),
-          api.getLayouts({ limit: 1000 }),
-          api.getSchedules({ limit: 1000 }),
+          api.getLayouts({ limit: 250 }),
+          api.getSchedules({ limit: 250 }),
         ]);
 
         const found = groupData.data.find((g) => g.id === params.id);

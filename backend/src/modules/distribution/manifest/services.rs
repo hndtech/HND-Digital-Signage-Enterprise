@@ -130,111 +130,88 @@ impl ManifestService {
         required_assets_map: &mut HashMap<Uuid, ManifestAssetDto>,
     ) -> Result<(), AppError> {
         let zones = LayoutRepository::get_layers_by_layout_id(pool, layout_id).await?;
+        let mut playlist_ids: Vec<Uuid> = Vec::new();
+        let mut album_ids: Vec<Uuid> = Vec::new();
+        let mut queue_ids: Vec<Uuid> = Vec::new();
+        let mut candidate_media_ids: Vec<Uuid> = Vec::new();
+
         for dto_zone in zones {
             for block in dto_zone.blocks {
                 if let Some(pl_id) = block.block.playlist_id {
-                    if let Ok(pl) = PlaylistService::get_playlist_by_id(pool, pl_id).await {
-                        for item in &pl.items {
-                            if !required_assets_map.contains_key(&item.media_item_id) {
-                                let (sha256, size_bytes, orig_name) =
-                                    match MediaRepository::find_by_id(pool, item.media_item_id).await {
-                                        Ok(Some(media)) => (
-                                            media.sha256_hash,
-                                            media.file_size_bytes,
-                                            media.original_filename,
-                                        ),
-                                        _ => ("".to_string(), 0, item.media_name.clone()),
-                                    };
-                                required_assets_map.insert(
-                                    item.media_item_id,
-                                    ManifestAssetDto {
-                                        media_id: item.media_item_id,
-                                        name: item.media_name.clone(),
-                                        url: item.media_url.clone(),
-                                        sha256_hash: sha256,
-                                        file_size_bytes: size_bytes,
-                                        local_filename: format!("{}_{}", item.media_item_id, orig_name),
-                                        media_type: item.media_type.clone(),
-                                    },
-                                );
-                            }
-                        }
-                    }
+                    playlist_ids.push(pl_id);
                 } else if let Some(media_id) = block.block.media_item_id {
-                    if let Ok(Some(media)) = MediaRepository::find_by_id(pool, media_id).await {
-                        if !required_assets_map.contains_key(&media_id) {
-                            required_assets_map.insert(
-                                media_id,
-                                ManifestAssetDto {
-                                    media_id,
-                                    name: media.name.clone(),
-                                    url: media.public_url.clone(),
-                                    sha256_hash: media.sha256_hash.clone(),
-                                    file_size_bytes: media.file_size_bytes,
-                                    local_filename: format!("{}_{}", media.id, media.original_filename),
-                                    media_type: media.media_type.clone(),
-                                },
-                            );
-                        }
-                    }
+                    candidate_media_ids.push(media_id);
                 } else if let Some(album_id) = block.block.album_id {
-                    if let Ok(photos) = sqlx::query_as::<_, (Uuid,)>(
-                        "SELECT media_item_id FROM components_album_photos WHERE album_id = $1 ORDER BY position ASC"
-                    )
-                    .bind(album_id)
-                    .fetch_all(pool)
-                    .await {
-                        for p in photos {
-                            let media_id = p.0;
-                            if !required_assets_map.contains_key(&media_id) {
-                                if let Ok(Some(media)) = MediaRepository::find_by_id(pool, media_id).await {
-                                    required_assets_map.insert(
-                                        media_id,
-                                        ManifestAssetDto {
-                                            media_id,
-                                            name: media.name.clone(),
-                                            url: media.public_url.clone(),
-                                            sha256_hash: media.sha256_hash.clone(),
-                                            file_size_bytes: media.file_size_bytes,
-                                            local_filename: format!("{}_{}", media.id, media.original_filename),
-                                            media_type: media.media_type.clone(),
-                                        },
-                                    );
-                                }
-                            }
-                        }
-                    }
+                    album_ids.push(album_id);
                 } else if let Some(queue_id) = block.block.queue_id {
-                    if let Ok(audios) = sqlx::query_as::<_, (Option<Uuid>,)>(
-                        "SELECT media_item_id FROM components_queue_audios WHERE queue_display_id = $1 AND audio_type = 'media_item' AND is_active = true AND media_item_id IS NOT NULL"
-                    )
-                    .bind(queue_id)
-                    .fetch_all(pool)
-                    .await {
-                        for a in audios {
-                            if let Some(m_id) = a.0 {
-                                if !required_assets_map.contains_key(&m_id) {
-                                    if let Ok(Some(media)) = MediaRepository::find_by_id(pool, m_id).await {
-                                        required_assets_map.insert(
-                                            m_id,
-                                            ManifestAssetDto {
-                                                media_id: m_id,
-                                                name: media.name.clone(),
-                                                url: media.public_url.clone(),
-                                                sha256_hash: media.sha256_hash.clone(),
-                                                file_size_bytes: media.file_size_bytes,
-                                                local_filename: format!("{}_{}", media.id, media.original_filename),
-                                                media_type: media.media_type.clone(),
-                                            },
-                                        );
-                                    }
-                                }
-                            }
-                        }
+                    queue_ids.push(queue_id);
+                }
+            }
+        }
+
+        if !playlist_ids.is_empty() {
+            if let Ok(items_by_pl) = crate::modules::studio::playlist::repositories::PlaylistRepository::get_items_by_playlist_ids(pool, &playlist_ids).await {
+                for items in items_by_pl.into_values() {
+                    for item in items {
+                        candidate_media_ids.push(item.media_item_id);
                     }
                 }
             }
         }
+
+        if !album_ids.is_empty() {
+            if let Ok(photo_ids) = sqlx::query_scalar::<_, Uuid>(
+                "SELECT media_item_id FROM components_album_photos WHERE album_id = ANY($1)"
+            )
+            .bind(&album_ids)
+            .fetch_all(pool)
+            .await {
+                candidate_media_ids.extend(photo_ids);
+            }
+        }
+
+        if !queue_ids.is_empty() {
+            if let Ok(audio_ids) = sqlx::query_scalar::<_, Uuid>(
+                "SELECT media_item_id FROM components_queue_audios WHERE queue_display_id = ANY($1) AND audio_type = 'media_item' AND is_active = true AND media_item_id IS NOT NULL"
+            )
+            .bind(&queue_ids)
+            .fetch_all(pool)
+            .await {
+                candidate_media_ids.extend(audio_ids);
+            }
+        }
+
+        let missing_media_ids: Vec<Uuid> = candidate_media_ids
+            .into_iter()
+            .filter(|id| !required_assets_map.contains_key(id))
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+
+        if !missing_media_ids.is_empty() {
+            if let Ok(media_rows) = sqlx::query_as::<_, crate::modules::studio::media::model::MediaEntity>(
+                "SELECT * FROM studio_media_items WHERE id = ANY($1)"
+            )
+            .bind(&missing_media_ids)
+            .fetch_all(pool)
+            .await {
+                for media in media_rows {
+                    required_assets_map.insert(
+                        media.id,
+                        ManifestAssetDto {
+                            media_id: media.id,
+                            name: media.name.clone(),
+                            url: media.public_url.clone(),
+                            sha256_hash: media.sha256_hash.clone(),
+                            file_size_bytes: media.file_size_bytes,
+                            local_filename: format!("{}_{}", media.id, media.original_filename),
+                            media_type: media.media_type.clone(),
+                        },
+                    );
+                }
+            }
+        }
+
         Ok(())
     }
 

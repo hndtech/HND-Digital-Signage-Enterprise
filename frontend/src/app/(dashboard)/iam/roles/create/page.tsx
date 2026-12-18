@@ -20,7 +20,7 @@ export default function CreateRolePage() {
   useEffect(() => {
     const fetchPerms = async () => {
       try {
-        const perms = await api.getPermissions({ limit: 1000 });
+        const perms = await api.getPermissions({ limit: 200 });
         setPermissions(perms.data);
       } catch (err) {
         console.error('Failed to fetch permissions:', err);

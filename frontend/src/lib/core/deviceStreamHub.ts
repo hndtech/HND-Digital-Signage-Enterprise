@@ -66,6 +66,19 @@ function startGlobalBackendStreamBridge() {
   if (globalForHub.deviceStreamBridgeStarted || typeof window !== 'undefined') return;
   globalForHub.deviceStreamBridgeStarted = true;
 
+  let reconnectAttempt = 0;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const scheduleReconnect = () => {
+    if (reconnectTimer) return;
+    const delayMs = Math.min(30_000, 2_000 * Math.pow(2, reconnectAttempt));
+    reconnectAttempt = Math.min(reconnectAttempt + 1, 5);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, delayMs);
+  };
+
   const connect = () => {
     try {
       const client = getGrpcClient(StreamServiceClient);
@@ -88,6 +101,7 @@ function startGlobalBackendStreamBridge() {
       const pingTimer = setInterval(sendPing, 15000);
 
       call.on('data', (serverMsg: any) => {
+        reconnectAttempt = 0;
         try {
           const obj = serverMsg.toObject ? serverMsg.toObject() : serverMsg;
           const rawJson = obj.payloadJson || obj.payload_json;
@@ -98,15 +112,18 @@ function startGlobalBackendStreamBridge() {
         } catch (_) {}
       });
 
+      let cleaned = false;
       const cleanupAndReconnect = () => {
+        if (cleaned) return;
+        cleaned = true;
         clearInterval(pingTimer);
-        setTimeout(connect, 2000);
+        scheduleReconnect();
       };
 
       call.on('error', cleanupAndReconnect);
       call.on('end', cleanupAndReconnect);
     } catch (_) {
-      setTimeout(connect, 3000);
+      scheduleReconnect();
     }
   };
 

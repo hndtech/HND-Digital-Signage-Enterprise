@@ -50,9 +50,9 @@ export default function ScheduleCalendarView() {
       setLoading(true);
       setLoadError('');
       const [scheduleRes, deviceRes, groupRes] = await Promise.all([
-        api.getSchedules({ limit: 1000 }),
-        api.getDevices({ limit: 1000 }),
-        api.getDisplayGroups({ limit: 1000 }),
+        api.getSchedules({ limit: 250 }),
+        api.getDevices({ limit: 250 }),
+        api.getDisplayGroups({ limit: 250 }),
       ]);
       setSchedules(scheduleRes.data);
       setDevices(deviceRes.data);

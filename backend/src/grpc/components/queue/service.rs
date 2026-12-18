@@ -254,6 +254,205 @@ impl QueueServiceImpl {
         }).await;
     }
 
+    async fn fetch_display_details_batch(
+        &self,
+        displays: Vec<QueueDisplayRow>,
+    ) -> Result<Vec<QueueDisplayDetail>, Status> {
+        if displays.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let ids: Vec<Uuid> = displays.iter().map(|d| d.id).collect();
+
+        let item_rows = sqlx::query_as::<_, QueueLayoutItemRow>(
+            r#"
+            SELECT id, queue_display_id, item_type, name, x, y, width, height, z_index,
+                   background_color, text_color, font_size, font_weight, text_align,
+                   template_content, config, is_visible,
+                   opacity, border_radius, border_color, border_width,
+                   created_at, updated_at
+            FROM components_queue_layout_items
+            WHERE queue_display_id = ANY($1)
+            ORDER BY z_index ASC, created_at ASC
+            "#,
+        )
+        .bind(&ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let mut items_by_display: std::collections::HashMap<Uuid, Vec<QueueLayoutItem>> =
+            std::collections::HashMap::new();
+        for it in item_rows {
+            items_by_display.entry(it.queue_display_id).or_default().push(QueueLayoutItem {
+                id: it.id.to_string(),
+                queue_display_id: it.queue_display_id.to_string(),
+                item_type: it.item_type,
+                name: it.name,
+                x: it.x,
+                y: it.y,
+                width: it.width,
+                height: it.height,
+                z_index: it.z_index,
+                background_color: it.background_color.unwrap_or_else(|| "transparent".to_string()),
+                text_color: it.text_color.unwrap_or_default(),
+                font_size: it.font_size.unwrap_or(24),
+                font_weight: it.font_weight.unwrap_or_default(),
+                text_align: it.text_align.unwrap_or_default(),
+                template_content: it.template_content.unwrap_or_default(),
+                config_json: it.config.to_string(),
+                is_visible: it.is_visible,
+                created_at: it.created_at.to_rfc3339(),
+                updated_at: it.updated_at.to_rfc3339(),
+                opacity: it.opacity as f32,
+                border_radius: it.border_radius,
+                border_color: it.border_color,
+                border_width: it.border_width,
+            });
+        }
+
+        let counter_rows = sqlx::query_as::<_, QueueCounterRow>(
+            r#"
+            SELECT id, queue_display_id, counter_number, counter_name, operator_name,
+                   is_active, status, status_note, current_ticket_number, last_called_at,
+                   created_at, updated_at
+            FROM components_queue_counters
+            WHERE queue_display_id = ANY($1)
+            ORDER BY counter_number ASC
+            "#,
+        )
+        .bind(&ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let mut counters_by_display: std::collections::HashMap<Uuid, Vec<QueueCounter>> =
+            std::collections::HashMap::new();
+        for c in counter_rows {
+            counters_by_display.entry(c.queue_display_id).or_default().push(QueueCounter {
+                id: c.id.to_string(),
+                queue_display_id: c.queue_display_id.to_string(),
+                counter_number: c.counter_number,
+                counter_name: c.counter_name,
+                operator_name: c.operator_name.unwrap_or_default(),
+                is_active: c.is_active,
+                current_ticket_number: c.current_ticket_number.unwrap_or_default(),
+                last_called_at: c.last_called_at.map(|t| t.to_rfc3339()).unwrap_or_default(),
+                created_at: c.created_at.to_rfc3339(),
+                updated_at: c.updated_at.to_rfc3339(),
+                status: c.status,
+                status_note: c.status_note.unwrap_or_default(),
+            });
+        }
+
+        let audio_rows = sqlx::query_as::<_, QueueAudioRow>(
+            r#"
+            SELECT id, queue_display_id, name, audio_type, media_item_id, file_url,
+                   volume_percent, is_active, created_at, updated_at
+            FROM components_queue_audios
+            WHERE queue_display_id = ANY($1)
+            ORDER BY created_at ASC
+            "#,
+        )
+        .bind(&ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let mut audios_by_display: std::collections::HashMap<Uuid, Vec<QueueAudio>> =
+            std::collections::HashMap::new();
+        for a in audio_rows {
+            audios_by_display.entry(a.queue_display_id).or_default().push(QueueAudio {
+                id: a.id.to_string(),
+                queue_display_id: a.queue_display_id.to_string(),
+                name: a.name,
+                audio_type: a.audio_type,
+                media_item_id: a.media_item_id.map(|m| m.to_string()).unwrap_or_default(),
+                file_url: a.file_url.unwrap_or_default(),
+                volume_percent: a.volume_percent,
+                is_active: a.is_active,
+                created_at: a.created_at.to_rfc3339(),
+                updated_at: a.updated_at.to_rfc3339(),
+            });
+        }
+
+        let waiting_rows: Vec<(Uuid, i64)> = sqlx::query_as(
+            r#"
+            SELECT queue_display_id, COUNT(*)
+            FROM components_queue_tickets
+            WHERE queue_display_id = ANY($1) AND status = 'waiting'
+            GROUP BY queue_display_id
+            "#,
+        )
+        .bind(&ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let waiting_by_display: std::collections::HashMap<Uuid, i64> =
+            waiting_rows.into_iter().collect();
+
+        let latest_rows: Vec<(Uuid, String)> = sqlx::query_as(
+            r#"
+            SELECT DISTINCT ON (queue_display_id) queue_display_id, ticket_number
+            FROM components_queue_tickets
+            WHERE queue_display_id = ANY($1) AND status IN ('called', 'serving')
+            ORDER BY queue_display_id, called_at DESC NULLS LAST
+            "#,
+        )
+        .bind(&ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+
+        let mut latest_by_display: std::collections::HashMap<Uuid, String> =
+            latest_rows.into_iter().collect();
+
+        Ok(displays
+            .into_iter()
+            .map(|display| {
+                let did = display.id;
+                let items = items_by_display.remove(&did).unwrap_or_default();
+                let counters = counters_by_display.remove(&did).unwrap_or_default();
+                let audios = audios_by_display.remove(&did).unwrap_or_default();
+                let waiting_count = waiting_by_display.get(&did).copied().unwrap_or(0);
+                let latest_ticket = latest_by_display.remove(&did).unwrap_or_else(|| {
+                    let p = if display.prefix.is_empty() { "A" } else { &display.prefix };
+                    format!("{}-{:03}", p, display.current_sequence)
+                });
+
+                QueueDisplayDetail {
+                    id: display.id.to_string(),
+                    name: display.name,
+                    prefix: display.prefix,
+                    canvas_width: display.canvas_width,
+                    canvas_height: display.canvas_height,
+                    background_color: display.background_color,
+                    background_image_url: display.background_image_url.unwrap_or_default(),
+                    theme_preset: display.theme_preset,
+                    auto_recall_enabled: display.auto_recall_enabled,
+                    items,
+                    counters,
+                    audios,
+                    waiting_tickets_count: waiting_count as i32,
+                    latest_called_number: latest_ticket,
+                    created_at: display.created_at.to_rfc3339(),
+                    updated_at: display.updated_at.to_rfc3339(),
+                    opacity: display.opacity as f32,
+                    overlay_color: display.overlay_color,
+                    overlay_opacity: display.overlay_opacity as f32,
+                    sector_type: display.sector_type,
+                    ticket_label: display.ticket_label,
+                    counter_label: display.counter_label,
+                    tts_template_call: display.tts_template_call.unwrap_or_default(),
+                    tts_template_recall: display.tts_template_recall.unwrap_or_default(),
+                    tts_template_break: display.tts_template_break.unwrap_or_default(),
+                    current_sequence: display.current_sequence,
+                }
+            })
+            .collect())
+    }
+
     pub async fn fetch_display_detail(&self, id: Uuid) -> Result<QueueDisplayDetail, Status> {
         let display = sqlx::query_as::<_, QueueDisplayRow>(
             r#"
@@ -273,170 +472,8 @@ impl QueueServiceImpl {
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("Queue display not found"))?;
 
-        let items = sqlx::query_as::<_, QueueLayoutItemRow>(
-            r#"
-            SELECT id, queue_display_id, item_type, name, x, y, width, height, z_index,
-                   background_color, text_color, font_size, font_weight, text_align,
-                   template_content, config, is_visible,
-                   opacity, border_radius, border_color, border_width,
-                   created_at, updated_at
-            FROM components_queue_layout_items
-            WHERE queue_display_id = $1
-            ORDER BY z_index ASC, created_at ASC
-            "#,
-        )
-        .bind(id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .into_iter()
-        .map(|it| QueueLayoutItem {
-            id: it.id.to_string(),
-            queue_display_id: it.queue_display_id.to_string(),
-            item_type: it.item_type,
-            name: it.name,
-            x: it.x,
-            y: it.y,
-            width: it.width,
-            height: it.height,
-            z_index: it.z_index,
-            background_color: it.background_color.unwrap_or_else(|| "transparent".to_string()),
-            text_color: it.text_color.unwrap_or_default(),
-            font_size: it.font_size.unwrap_or(24),
-            font_weight: it.font_weight.unwrap_or_default(),
-            text_align: it.text_align.unwrap_or_default(),
-            template_content: it.template_content.unwrap_or_default(),
-            config_json: it.config.to_string(),
-            is_visible: it.is_visible,
-            created_at: it.created_at.to_rfc3339(),
-            updated_at: it.updated_at.to_rfc3339(),
-            opacity: it.opacity as f32,
-            border_radius: it.border_radius,
-            border_color: it.border_color,
-            border_width: it.border_width,
-        })
-        .collect();
-
-        let counters = sqlx::query_as::<_, QueueCounterRow>(
-            r#"
-            SELECT id, queue_display_id, counter_number, counter_name, operator_name,
-                   is_active, status, status_note, current_ticket_number, last_called_at,
-                   created_at, updated_at
-            FROM components_queue_counters
-            WHERE queue_display_id = $1
-            ORDER BY counter_number ASC
-            "#,
-        )
-        .bind(id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .into_iter()
-        .map(|c| QueueCounter {
-            id: c.id.to_string(),
-            queue_display_id: c.queue_display_id.to_string(),
-            counter_number: c.counter_number,
-            counter_name: c.counter_name,
-            operator_name: c.operator_name.unwrap_or_default(),
-            is_active: c.is_active,
-            current_ticket_number: c.current_ticket_number.unwrap_or_default(),
-            last_called_at: c.last_called_at.map(|t| t.to_rfc3339()).unwrap_or_default(),
-            created_at: c.created_at.to_rfc3339(),
-            updated_at: c.updated_at.to_rfc3339(),
-            status: c.status,
-            status_note: c.status_note.unwrap_or_default(),
-        })
-        .collect();
-
-        let audios = sqlx::query_as::<_, QueueAudioRow>(
-            r#"
-            SELECT id, queue_display_id, name, audio_type, media_item_id, file_url,
-                   volume_percent, is_active, created_at, updated_at
-            FROM components_queue_audios
-            WHERE queue_display_id = $1
-            ORDER BY created_at ASC
-            "#,
-        )
-        .bind(id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .into_iter()
-        .map(|a| QueueAudio {
-            id: a.id.to_string(),
-            queue_display_id: a.queue_display_id.to_string(),
-            name: a.name,
-            audio_type: a.audio_type,
-            media_item_id: a.media_item_id.map(|m| m.to_string()).unwrap_or_default(),
-            file_url: a.file_url.unwrap_or_default(),
-            volume_percent: a.volume_percent,
-            is_active: a.is_active,
-            created_at: a.created_at.to_rfc3339(),
-            updated_at: a.updated_at.to_rfc3339(),
-        })
-        .collect();
-
-        let (waiting_count,): (i64,) = sqlx::query_as(
-            r#"
-            SELECT COUNT(*)
-            FROM components_queue_tickets
-            WHERE queue_display_id = $1 AND status = 'waiting'
-            "#,
-        )
-        .bind(id)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?;
-
-        let latest_ticket_opt: Option<(String,)> = sqlx::query_as(
-            r#"
-            SELECT ticket_number
-            FROM components_queue_tickets
-            WHERE queue_display_id = $1 AND status IN ('called', 'serving')
-            ORDER BY called_at DESC NULLS LAST
-            LIMIT 1
-            "#,
-        )
-        .bind(id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?;
-
-        let latest_ticket = latest_ticket_opt
-            .map(|t| t.0)
-            .unwrap_or_else(|| {
-                let p = if display.prefix.is_empty() { "A" } else { &display.prefix };
-                format!("{}-{:03}", p, display.current_sequence)
-            });
-
-        Ok(QueueDisplayDetail {
-            id: display.id.to_string(),
-            name: display.name,
-            prefix: display.prefix,
-            canvas_width: display.canvas_width,
-            canvas_height: display.canvas_height,
-            background_color: display.background_color,
-            background_image_url: display.background_image_url.unwrap_or_default(),
-            theme_preset: display.theme_preset,
-            auto_recall_enabled: display.auto_recall_enabled,
-            items,
-            counters,
-            audios,
-            waiting_tickets_count: waiting_count as i32,
-            latest_called_number: latest_ticket,
-            created_at: display.created_at.to_rfc3339(),
-            updated_at: display.updated_at.to_rfc3339(),
-            opacity: display.opacity as f32,
-            overlay_color: display.overlay_color,
-            overlay_opacity: display.overlay_opacity as f32,
-            sector_type: display.sector_type,
-            ticket_label: display.ticket_label,
-            counter_label: display.counter_label,
-            tts_template_call: display.tts_template_call.unwrap_or_default(),
-            tts_template_recall: display.tts_template_recall.unwrap_or_default(),
-            tts_template_break: display.tts_template_break.unwrap_or_default(),
-            current_sequence: display.current_sequence,
-        })
+        let mut list = self.fetch_display_details_batch(vec![display]).await?;
+        list.pop().ok_or_else(|| Status::internal("Queue display mapping error"))
     }
 }
 
@@ -617,10 +654,16 @@ impl QueueDisplayServiceTrait for QueueServiceImpl {
         let req = request.into_inner();
         let search_pattern = format!("%{}%", req.search);
 
-        let rows = if let Some(cid) = corp_id {
-            sqlx::query_as::<_, (Uuid,)>(
+        let displays = if let Some(cid) = corp_id {
+            sqlx::query_as::<_, QueueDisplayRow>(
                 r#"
-                SELECT id FROM components_queue_displays
+                SELECT id, name, prefix, canvas_width, canvas_height, background_color,
+                       background_image_url, theme_preset, auto_recall_enabled,
+                       opacity, overlay_color, overlay_opacity,
+                       sector_type, ticket_label, counter_label,
+                       tts_template_call, tts_template_recall, tts_template_break, current_sequence,
+                       created_at, updated_at
+                FROM components_queue_displays
                 WHERE corporation_id = $1 AND (name ILIKE $2 OR prefix ILIKE $2)
                 ORDER BY created_at DESC
                 LIMIT 50
@@ -632,9 +675,15 @@ impl QueueDisplayServiceTrait for QueueServiceImpl {
             .await
             .map_err(|e| Status::internal(e.to_string()))?
         } else {
-            sqlx::query_as::<_, (Uuid,)>(
+            sqlx::query_as::<_, QueueDisplayRow>(
                 r#"
-                SELECT id FROM components_queue_displays
+                SELECT id, name, prefix, canvas_width, canvas_height, background_color,
+                       background_image_url, theme_preset, auto_recall_enabled,
+                       opacity, overlay_color, overlay_opacity,
+                       sector_type, ticket_label, counter_label,
+                       tts_template_call, tts_template_recall, tts_template_break, current_sequence,
+                       created_at, updated_at
+                FROM components_queue_displays
                 WHERE name ILIKE $1 OR prefix ILIKE $1
                 ORDER BY created_at DESC
                 LIMIT 50
@@ -646,12 +695,7 @@ impl QueueDisplayServiceTrait for QueueServiceImpl {
             .map_err(|e| Status::internal(e.to_string()))?
         };
 
-        let mut items = Vec::new();
-        for r in rows {
-            if let Ok(d) = self.fetch_display_detail(r.0).await {
-                items.push(d);
-            }
-        }
+        let items = self.fetch_display_details_batch(displays).await?;
 
         Ok(Response::new(ListQueueDisplaysResponse {
             items,

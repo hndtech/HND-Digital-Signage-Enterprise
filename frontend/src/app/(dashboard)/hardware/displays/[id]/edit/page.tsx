@@ -36,8 +36,8 @@ export default function EditDisplayPage() {
         setLoading(true);
         const [data, groupsData, schedulesData, resolutionsData] = await Promise.all([
           api.getDevice(params.id),
-          api.getDisplayGroups({ limit: 1000 }),
-          api.getSchedules({ limit: 1000 }),
+          api.getDisplayGroups({ limit: 250 }),
+          api.getSchedules({ limit: 250 }),
           api.getResolutions(),
         ]);
         setDevice(data);

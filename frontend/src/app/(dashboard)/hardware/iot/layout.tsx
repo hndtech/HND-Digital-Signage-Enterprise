@@ -14,6 +14,7 @@ export default function IotLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const refreshPendingCount = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
         const devices = await listIotDevices();
         if (active) setPendingCount(devices.filter((device) => !device.isApproved).length);
@@ -23,13 +24,18 @@ export default function IotLayout({ children }: { children: React.ReactNode }) {
     };
 
     void refreshPendingCount();
-    const interval = window.setInterval(() => void refreshPendingCount(), 10_000);
+    const interval = window.setInterval(() => void refreshPendingCount(), 30_000);
+    const onVisibility = () => {
+      if (!document.hidden) void refreshPendingCount();
+    };
     window.addEventListener('focus', refreshPendingCount);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener('focus', refreshPendingCount);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 

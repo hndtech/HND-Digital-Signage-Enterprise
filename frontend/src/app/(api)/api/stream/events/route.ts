@@ -14,25 +14,41 @@ export async function GET(req: NextRequest) {
   const token = getTokenFromRequest(req);
   const client = getGrpcClient(DeviceServiceClient);
 
+  let cleanupStream = () => {};
+
   const stream = new ReadableStream({
     start(controller) {
+      let closed = false;
+      let isRequesting = false;
+      let lastSnapshot = '';
+
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        clearInterval(interval);
+        try {
+          controller.close();
+        } catch (_) {}
+      };
+      cleanupStream = close;
+
       // 1. Initial handshake event
       controller.enqueue(
         encoder.encode(`event: connected\ndata: ${JSON.stringify({ status: 'connected', timestamp: Date.now() })}\n\n`)
       );
 
-      // 2. Poll fleet status every 3 seconds and push SSE events
-      let isRequesting = false;
+      // 2. Poll fleet status every 5 seconds and push SSE only when state changes (plus keepalive)
       const interval = setInterval(() => {
-        if (!token || isRequesting) return;
+        if (closed || !token || isRequesting) return;
         isRequesting = true;
         const request = new ListDevicesRequest();
 
         client.listDevices(request, getGrpcMetadata(token), (err: any, response: any) => {
           isRequesting = false;
+          if (closed) return;
           if (err || !response) {
             if (err?.code === 16) {
-              clearInterval(interval);
+              close();
             }
             return;
           }
@@ -47,19 +63,25 @@ export async function GET(req: NextRequest) {
               ipAddress: d.ipAddress,
             }));
 
-            controller.enqueue(
-              encoder.encode(`event: fleet_status\ndata: ${JSON.stringify({ devices: items, timestamp: Date.now() })}\n\n`)
-            );
+            const snapshot = JSON.stringify(items);
+            if (snapshot !== lastSnapshot) {
+              lastSnapshot = snapshot;
+              controller.enqueue(
+                encoder.encode(`event: fleet_status\ndata: ${JSON.stringify({ devices: items, timestamp: Date.now() })}\n\n`)
+              );
+            } else {
+              controller.enqueue(encoder.encode(`:ping\n\n`));
+            }
           } catch (_) {
-            clearInterval(interval);
+            close();
           }
         });
-      }, 3000);
+      }, 5000);
 
-      req.signal.addEventListener('abort', () => {
-        clearInterval(interval);
-        try { controller.close(); } catch (_) {}
-      });
+      req.signal.addEventListener('abort', close, { once: true });
+    },
+    cancel() {
+      cleanupStream();
     },
   });
 
