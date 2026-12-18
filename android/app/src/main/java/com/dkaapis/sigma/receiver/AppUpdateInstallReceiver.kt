@@ -7,7 +7,9 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.dkaapis.sigma.presentation.player.PlayerActivity
+import com.dkaapis.sigma.service.PlayerForegroundService
 import java.io.File
 
 class AppUpdateInstallReceiver : BroadcastReceiver() {
@@ -37,6 +39,12 @@ class AppUpdateInstallReceiver : BroadcastReceiver() {
     private fun onInstallSuccess(context: Context, intent: Intent) {
         Log.i(TAG, "OTA APK berhasil dipasang")
         intent.getStringExtra(EXTRA_APK_PATH)?.let { File(it).delete() }
+        runCatching {
+            ContextCompat.startForegroundService(
+                context.applicationContext,
+                Intent(context.applicationContext, PlayerForegroundService::class.java)
+            )
+        }
         context.startActivity(
             Intent(context, PlayerActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

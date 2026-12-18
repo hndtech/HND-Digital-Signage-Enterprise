@@ -203,6 +203,12 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         val channelFactory = GrpcChannelFactory(this)
         appUpdateRepository = AppUpdateRepositoryImpl(this, channelFactory)
         appUpdateInstaller = AppUpdateInstaller(this)
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(30 * 60 * 1000L)
+                checkForAppUpdate(forcePrompt = false)
+            }
+        }
         deviceRepo = DeviceRepositoryImpl(this, tokenStorage, channelFactory)
         storageRepo = MediaStorageRepositoryImpl(MediaDiskCache(this), channelFactory)
 
@@ -565,7 +571,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
     }
 
     private fun offerAppUpdate(update: AppUpdate, forcePrompt: Boolean = false) {
-        if (update.isForceUpdate) {
+        if (update.isForceUpdate || appUpdateInstaller.isDeviceOwner()) {
             if (update.id == lastOfferedAppUpdateId) return
             lastOfferedAppUpdateId = update.id
             requestAppUpdate(update)
