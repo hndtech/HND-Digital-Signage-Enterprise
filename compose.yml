@@ -87,14 +87,14 @@ services:
       MTX_RTMPADDRESS: ":1935"
       MTX_RTSP: "yes"
       MTX_RTSPADDRESS: ":8554"
-      MTX_RTSPTRANSPORTS: '["udp","tcp"]'
+      MTX_RTSPTRANSPORTS: "udp,tcp"
       MTX_RTPADDRESS: ":8000"
       MTX_RTCPADDRESS: ":8001"
       MTX_SRT: "yes"
       MTX_SRTADDRESS: ":8890"
       MTX_WEBRTC: "yes"
       MTX_WEBRTCADDRESS: ":8889"
-      MTX_WEBRTCALLOWORIGINS: '["*"]'
+      MTX_WEBRTCALLOWORIGINS: "*"
       MTX_WEBRTCLOCALUDPADDRESS: ":8189"
       MTX_WEBRTCLOCALTCPADDRESS: ":8189"
       MTX_WEBRTCADDITIONALHOSTS: "10.20.30.97,sigma.dkaapis.test"
@@ -103,7 +103,7 @@ services:
       MTX_HLSVARIANT: "mpegts"
       MTX_HLSSEGMENTCOUNT: "5"
       MTX_HLSSEGMENTDURATION: "1s"
-      MTX_HLSALLOWORIGINS: '["*"]'
+      MTX_HLSALLOWORIGINS: "*"
       MTX_HLSALWAYSREMUX: "yes"
       MTX_HLSCDNSECRET: "dkasigma_pipe"
       MTX_PATHDEFAULTS_RUNONDEMAND: "sh -c 'case \"$$MTX_PATH\" in sd/live/*) ffmpeg -hide_banner -loglevel error -fflags +nobuffer+discardcorrupt+flush_packets -flags low_delay -rtsp_transport tcp -i \"rtsp://127.0.0.1:8554/$${MTX_PATH#sd/}\" -map 0:v:0 -map 0:a:0? -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -level:v 3.1 -bf 0 -vf \"fps=30,scale=min(960\\,iw):-2,format=yuv420p\" -b:v 1000k -maxrate 1200k -bufsize 600k -g 30 -keyint_min 30 -sc_threshold 0 -c:a aac -b:a 96k -ar 48000 -ac 2 -f rtsp -rtsp_transport tcp \"rtsp://127.0.0.1:8554/$$MTX_PATH\" ;; *) exit 0 ;; esac'"
