@@ -55,6 +55,7 @@ export interface LayerPlaylist {
   itemOverridesList: LayerPlaylistItemOverride[];
   isMuted?: boolean;
   volumeLevel?: number;
+  rotation?: number;
   widgetType?: 'webview' | 'ticker' | 'clock' | 'queue' | 'album' | 'livestream';
   widgetId?: string;
   widgetData?: any;

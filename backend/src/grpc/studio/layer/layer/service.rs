@@ -85,6 +85,7 @@ impl LayerServiceImpl {
             transition: None,
             visual_filter: None,
             widget_data_json: None,
+            rotation: dto.block.rotation,
         }
     }
 }

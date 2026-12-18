@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
     if (body.orderIndex !== undefined) request.setOrderIndex(body.orderIndex);
     if (body.isMuted !== undefined) request.setIsMuted(body.isMuted);
     if (body.volumeLevel !== undefined) request.setVolumeLevel(body.volumeLevel);
+    if (body.rotation !== undefined) request.setRotation(Number(body.rotation) || 0);
     
     return new Promise<NextResponse>((resolve) => {
       client.updateLayerBlock(request, getGrpcMetadataFromRequest(req), (error: any, response: any) => {

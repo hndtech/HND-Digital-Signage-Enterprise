@@ -52,6 +52,7 @@ impl LayerBlockServiceImpl {
             transition: None,
             visual_filter: None,
             widget_data_json: None,
+            rotation: block.rotation,
         }
     }
 }
@@ -116,6 +117,7 @@ impl LayerBlockServiceTrait for LayerBlockServiceImpl {
             is_muted: req.is_muted,
             volume_level: req.volume_level,
             order_index: req.order_index,
+            rotation: req.rotation,
         };
 
         let block = LayerBlockService::create(&self.pool, dto)
@@ -180,6 +182,7 @@ impl LayerBlockServiceTrait for LayerBlockServiceImpl {
             order_index: req.order_index,
             is_muted: req.is_muted,
             volume_level: req.volume_level,
+            rotation: req.rotation,
         };
 
         let block = LayerBlockService::update(&self.pool, id, dto)

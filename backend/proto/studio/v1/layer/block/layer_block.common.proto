@@ -38,6 +38,7 @@ message LayerPlaylist {
   optional signage.studio.v1.transition.Transition transition = 18;
   optional signage.studio.v1.visual_filter.VisualFilter visual_filter = 19;
   optional string widget_data_json = 25;
+  int32 rotation = 27;
 }
 
 message CreateLayerBlockRequest {
@@ -59,6 +60,7 @@ message CreateLayerBlockRequest {
   optional bool is_muted = 15;
   optional int32 volume_level = 16;
   optional int32 order_index = 17;
+  optional int32 rotation = 19;
 }
 
 message GetLayerBlockRequest {
@@ -89,6 +91,7 @@ message UpdateLayerBlockRequest {
   optional int32 order_index = 5;
   optional bool is_muted = 6;
   optional int32 volume_level = 7;
+  optional int32 rotation = 11;
 }
 
 message DeleteLayerBlockRequest {

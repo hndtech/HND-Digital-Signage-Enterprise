@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
     if (body.live_stream_id || body.liveStreamId) request.setLiveStreamId(body.live_stream_id || body.liveStreamId);
     if (body.startTimeSeconds !== undefined) request.setStartTimeSeconds(body.startTimeSeconds);
     if (body.durationSeconds !== undefined) request.setDurationSeconds(body.durationSeconds);
+    if (body.rotation !== undefined) request.setRotation(Number(body.rotation) || 0);
     
     return new Promise<NextResponse>((resolve) => {
       client.createLayerBlock(request, getGrpcMetadataFromRequest(req), (error: any, response: any) => {

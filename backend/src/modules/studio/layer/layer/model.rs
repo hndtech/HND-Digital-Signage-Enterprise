@@ -45,6 +45,8 @@ pub struct LayerBlockEntity {
     pub order_index: i32,
     pub is_muted: bool,
     pub volume_level: i32,
+    #[serde(default)]
+    pub rotation: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

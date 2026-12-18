@@ -166,13 +166,13 @@ export function LayoutStateProvider({ children }: { children: ReactNode }) {
           if (b.id.startsWith('temp-') || b.id.startsWith('wb-') || !isUuid(b.id)) {
             if (b.widgetType && b.widgetId) {
               const wid = ensureUuid(b.widgetId);
-              await api.addWidgetBlock(realLayerId, b.widgetType, wid, b.startTimeSeconds, b.durationSeconds).catch((err) => {
+              await api.addWidgetBlock(realLayerId, b.widgetType, wid, b.startTimeSeconds, b.durationSeconds, b.rotation ?? 0).catch((err) => {
                 console.error('Gagal menambahkan widget block:', err);
               });
             } else if (b.mediaItemId && isUuid(b.mediaItemId)) {
-              await api.addMediaBlock(realLayerId, b.mediaItemId, b.startTimeSeconds, b.durationSeconds).catch(() => null);
+              await api.addMediaBlock(realLayerId, b.mediaItemId, b.startTimeSeconds, b.durationSeconds, b.rotation ?? 0).catch(() => null);
             } else if (b.playlistId && isUuid(b.playlistId)) {
-              await api.addPlaylistBlock(realLayerId, b.playlistId, b.startTimeSeconds, b.durationSeconds).catch(() => null);
+              await api.addPlaylistBlock(realLayerId, b.playlistId, b.startTimeSeconds, b.durationSeconds, b.rotation ?? 0).catch(() => null);
             }
           } else {
             const blockMuted = b.isMuted ?? b.itemOverridesList?.find((o: any) => o.playlistItemId === b.id)?.isMuted;
@@ -182,6 +182,7 @@ export function LayoutStateProvider({ children }: { children: ReactNode }) {
               transitionId: b.transitionId,
               isMuted: blockMuted !== undefined ? blockMuted : false,
               volumeLevel: b.volumeLevel !== undefined ? b.volumeLevel : 100,
+              rotation: b.rotation ?? 0,
             }).catch(() => null);
           }
         }

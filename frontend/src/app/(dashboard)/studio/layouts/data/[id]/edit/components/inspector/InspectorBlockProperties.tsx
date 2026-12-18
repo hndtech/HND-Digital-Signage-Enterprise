@@ -10,6 +10,7 @@ import {
   Scissors,
   Trash2,
   Layers,
+  RotateCw,
 } from 'lucide-react';
 import VolumeSlider from './VolumeSlider';
 import { useLayoutEditor } from '../../context/LayoutEditorContext';
@@ -77,6 +78,7 @@ export default function InspectorBlockProperties() {
     volumeLevel?: number;
     transitionId?: string;
     visualFilterId?: string;
+    rotation?: number;
   }) => {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       selectedBlock.id
@@ -84,6 +86,7 @@ export default function InspectorBlockProperties() {
     if (
       (updates.isMuted !== undefined ||
         updates.volumeLevel !== undefined ||
+        updates.rotation !== undefined ||
         'transitionId' in updates ||
         'visualFilterId' in updates) &&
       isUuid
@@ -95,6 +98,7 @@ export default function InspectorBlockProperties() {
             updates.volumeLevel !== undefined ? updates.volumeLevel : selectedBlock.volumeLevel,
           transitionId: updates.transitionId,
           visualFilterId: updates.visualFilterId,
+          rotation: updates.rotation,
         });
       } catch (err: any) {
         console.error('Failed to update block audio:', err);
@@ -302,6 +306,62 @@ export default function InspectorBlockProperties() {
             className="form-input"
             style={{ fontSize: '0.75rem', padding: '6px 10px' }}
           />
+        </div>
+      </div>
+
+      {/* Content Rotation Controls */}
+      <div style={{ padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-surface-elevated)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+            Rotasi Konten
+          </span>
+          <button
+            type="button"
+            onClick={() => handleUpdateBlock({ rotation: (((Number(selectedBlock.rotation) || 0) + 90) % 360) })}
+            title="Putar +90 derajat searah jarum jam"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              fontSize: '0.6875rem',
+              fontWeight: 600,
+              borderRadius: '5px',
+              cursor: 'pointer',
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <RotateCw size={11} />
+            <span>+90°</span>
+          </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+          {[0, 90, 180, 270].map((deg) => {
+            const currentRot = (((Number(selectedBlock.rotation) || 0) % 360) + 360) % 360;
+            const activeRot = currentRot === deg;
+            return (
+              <button
+                key={deg}
+                type="button"
+                onClick={() => handleUpdateBlock({ rotation: deg })}
+                style={{
+                  padding: '6px 0',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  border: `1px solid ${activeRot ? 'var(--primary-600)' : 'var(--border-subtle)'}`,
+                  backgroundColor: activeRot ? 'var(--primary-600)' : 'var(--bg-surface)',
+                  color: activeRot ? '#ffffff' : 'var(--text-primary)',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {deg}°
+              </button>
+            );
+          })}
         </div>
       </div>
 

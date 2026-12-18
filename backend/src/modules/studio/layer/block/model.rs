@@ -24,6 +24,7 @@ pub struct LayerBlockEntity {
     pub order_index: i32,
     pub is_muted: bool,
     pub volume_level: i32,
+    pub rotation: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -48,6 +49,7 @@ pub struct CreateLayerBlockDto {
     pub is_muted: Option<bool>,
     pub volume_level: Option<i32>,
     pub order_index: Option<i32>,
+    pub rotation: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,4 +63,5 @@ pub struct UpdateLayerBlockDto {
     pub order_index: Option<i32>,
     pub is_muted: Option<bool>,
     pub volume_level: Option<i32>,
+    pub rotation: Option<i32>,
 }

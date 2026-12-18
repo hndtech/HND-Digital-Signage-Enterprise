@@ -434,34 +434,61 @@ export default function CanvasLayerBox({ layer: z, idx, onContextMenu }: CanvasL
         }}
       >
         {/* Visual Media or Widget Rendering */}
-        <div style={{ opacity: active ? 1 : 0, transition: 'opacity 0.2s', width: '100%', height: '100%', position: 'absolute', inset: 0 }}>
-          {activeBlock?.widgetType ? (
-            <ZoneWidgetRenderer
-              activeBlock={activeBlock}
-              layer={z}
-              scale={scale}
-              isPlaying={isPlaying}
-              isSelected={isSelected}
-              filterCssString={filterCssString}
-              isCallingQueue={isCallingQueue}
-              onNextCall={handleCanvasNextCall}
-              onRepeatCall={handleCanvasRepeatCall}
-            />
-          ) : (
-            <ZoneMediaRenderer
-              activeMedia={activeMedia}
-              layer={z}
-              isPlaying={isPlaying}
-              active={active}
-              isEffectiveMuted={isEffectiveMuted}
-              currentVolumeLevel={currentVolumeLevel}
-              itemOffsetSec={itemOffsetSec}
-              absoluteStartSec={absoluteStartSec}
-              reportBuffer={reportBuffer}
-              filterCssString={filterCssString}
-            />
-          )}
-        </div>
+        {(() => {
+          const blockRotation = (((Number(activeBlock?.rotation) || 0) % 360) + 360) % 360;
+          const isSwappedAxis = blockRotation === 90 || blockRotation === 270;
+          const contentStyle: React.CSSProperties = isSwappedAxis
+            ? {
+                opacity: active ? 1 : 0,
+                transition: 'opacity 0.2s, transform 0.2s ease',
+                width: `${(Number(z.height) || 100) * scale}px`,
+                height: `${(Number(z.width) || 100) * scale}px`,
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: `translate(-50%, -50%) rotate(${blockRotation}deg)`,
+              }
+            : {
+                opacity: active ? 1 : 0,
+                transition: 'opacity 0.2s, transform 0.2s ease',
+                width: '100%',
+                height: '100%',
+                position: 'absolute',
+                inset: 0,
+                transform: blockRotation !== 0 ? `rotate(${blockRotation}deg)` : undefined,
+              };
+
+          return (
+            <div style={contentStyle}>
+              {activeBlock?.widgetType ? (
+                <ZoneWidgetRenderer
+                  activeBlock={activeBlock}
+                  layer={z}
+                  scale={scale}
+                  isPlaying={isPlaying}
+                  isSelected={isSelected}
+                  filterCssString={filterCssString}
+                  isCallingQueue={isCallingQueue}
+                  onNextCall={handleCanvasNextCall}
+                  onRepeatCall={handleCanvasRepeatCall}
+                />
+              ) : (
+                <ZoneMediaRenderer
+                  activeMedia={activeMedia}
+                  layer={z}
+                  isPlaying={isPlaying}
+                  active={active}
+                  isEffectiveMuted={isEffectiveMuted}
+                  currentVolumeLevel={currentVolumeLevel}
+                  itemOffsetSec={itemOffsetSec}
+                  absoluteStartSec={absoluteStartSec}
+                  reportBuffer={reportBuffer}
+                  filterCssString={filterCssString}
+                />
+              )}
+            </div>
+          );
+        })()}
 
         {/* Non-intrusive metadata rendering */}
         <ZoneLayerMetadata

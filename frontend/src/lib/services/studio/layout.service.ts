@@ -74,12 +74,12 @@ export async function deleteLayer(id: string, layout_id: string): Promise<Layout
   return getLayout(layout_id);
 }
 
-export async function addPlaylistBlock(layer_id: string, playlistId: string, startTimeSeconds: number, durationSeconds: number): Promise<any> {
-  return await invokeApi<any>('/api/grpc/studio/layer_block/CreateLayerBlock', { layer_id, playlistId, startTimeSeconds, durationSeconds });
+export async function addPlaylistBlock(layer_id: string, playlistId: string, startTimeSeconds: number, durationSeconds: number, rotation?: number): Promise<any> {
+  return await invokeApi<any>('/api/grpc/studio/layer_block/CreateLayerBlock', { layer_id, playlistId, startTimeSeconds, durationSeconds, rotation });
 }
 
-export async function addMediaBlock(layer_id: string, media_id: string, startTimeSeconds: number, durationSeconds: number): Promise<any> {
-  return await invokeApi<any>('/api/grpc/studio/layer_block/CreateLayerBlock', { layer_id, media_item_id: media_id, startTimeSeconds, durationSeconds });
+export async function addMediaBlock(layer_id: string, media_id: string, startTimeSeconds: number, durationSeconds: number, rotation?: number): Promise<any> {
+  return await invokeApi<any>('/api/grpc/studio/layer_block/CreateLayerBlock', { layer_id, media_item_id: media_id, startTimeSeconds, durationSeconds, rotation });
 }
 
 export async function addWidgetBlock(
@@ -87,12 +87,14 @@ export async function addWidgetBlock(
   widgetType: 'ticker' | 'clock' | 'webview' | 'queue' | 'album' | 'livestream',
   widgetId: string,
   startTimeSeconds: number,
-  durationSeconds: number
+  durationSeconds: number,
+  rotation?: number
 ): Promise<any> {
   const payload: any = {
     layer_id,
     startTimeSeconds,
     durationSeconds,
+    rotation,
   };
   if (widgetType === 'ticker') payload.ticker_id = widgetId;
   else if (widgetType === 'clock') payload.clock_id = widgetId;
@@ -104,7 +106,7 @@ export async function addWidgetBlock(
   return await invokeApi<any>('/api/grpc/studio/layer_block/CreateLayerBlock', payload);
 }
 
-export async function updatePlaylistBlock(id: string, data: { startTimeSeconds?: number; durationSeconds?: number; transitionId?: string; isMuted?: boolean; orderIndex?: number; volumeLevel?: number; visualFilterId?: string; }): Promise<any> {
+export async function updatePlaylistBlock(id: string, data: { startTimeSeconds?: number; durationSeconds?: number; transitionId?: string; isMuted?: boolean; orderIndex?: number; volumeLevel?: number; visualFilterId?: string; rotation?: number; }): Promise<any> {
   return await invokeApi<any>('/api/grpc/studio/layer_block/UpdateLayerBlock', {
     id,
     ...data,

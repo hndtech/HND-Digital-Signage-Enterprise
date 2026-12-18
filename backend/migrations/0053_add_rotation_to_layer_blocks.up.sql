@@ -1,0 +1,2 @@
+ALTER TABLE studio_layer_blocks
+ADD COLUMN IF NOT EXISTS rotation INTEGER NOT NULL DEFAULT 0;

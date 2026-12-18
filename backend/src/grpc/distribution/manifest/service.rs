@@ -439,6 +439,7 @@ impl ManifestServiceImpl {
                     transition: None,
                     visual_filter: None,
                     widget_data_json,
+                    rotation: b.block.rotation,
                 });
             }
 
