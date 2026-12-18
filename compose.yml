@@ -70,6 +70,15 @@ services:
       - type: bind
         source: ./backend
         target: /home/app
+    ports:
+      - target: 50051
+        published: 50051
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 50052
+        published: 50052
+        protocol: tcp
+        host_ip: 0.0.0.0
     depends_on:
       - dka-product-sigma-streamer
       - dka-product-sigma-mqtt
