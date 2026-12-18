@@ -70,6 +70,21 @@ async fn set_device_online_state(
     }
 }
 
+/// Tunggu grace period singkat (10 detik) sebelum menandai perangkat offline,
+/// agar restart aplikasi saat OTA update atau reconnect jaringan cepat tidak memicu flicker offline di CMS.
+fn schedule_device_offline_if_unreconnected(
+    pool: DbPool,
+    manager: StreamConnectionManager,
+    device_id: Uuid,
+) {
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        if !manager.is_connected(&device_id) {
+            set_device_online_state(&pool, &manager, device_id, false).await;
+        }
+    });
+}
+
 #[tonic::async_trait]
 impl StreamServiceTrait for StreamServiceImpl {
     type DisplayStreamStream = DisplayStreamResponse;
@@ -243,7 +258,7 @@ impl StreamServiceTrait for StreamServiceImpl {
                             Ok(Ok(None)) | Ok(Err(_)) => {
                                 if let Some(id) = registered_device_id {
                                     if manager.unregister_connection(&id, &tx).await {
-                                        set_device_online_state(&pool, &manager, id, false).await;
+                                        schedule_device_offline_if_unreconnected(pool.clone(), manager.clone(), id);
                                     }
                                 }
                                 break;
@@ -253,7 +268,7 @@ impl StreamServiceTrait for StreamServiceImpl {
                                 tracing::warn!("Dead socket detected: device {:?} inactive for 45s, disconnecting", registered_device_id);
                                 if let Some(id) = registered_device_id {
                                     if manager.unregister_connection(&id, &tx).await {
-                                        set_device_online_state(&pool, &manager, id, false).await;
+                                        schedule_device_offline_if_unreconnected(pool.clone(), manager.clone(), id);
                                     }
                                 }
                                 break;
@@ -280,7 +295,7 @@ impl StreamServiceTrait for StreamServiceImpl {
                     else => {
                         if let Some(id) = registered_device_id {
                             if manager.unregister_connection(&id, &tx).await {
-                                set_device_online_state(&pool, &manager, id, false).await;
+                                schedule_device_offline_if_unreconnected(pool.clone(), manager.clone(), id);
                             }
                         }
                         break;

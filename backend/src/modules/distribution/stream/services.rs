@@ -187,6 +187,13 @@ impl StreamConnectionManager {
         false
     }
 
+    pub fn is_connected(&self, device_id: &Uuid) -> bool {
+        self.active_displays
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(device_id)
+    }
+
     pub fn subscribe_diagnostics(&self, device_id: Uuid) -> DiagnosticsSubscription {
         let (backlog, receiver, first) = self.diagnostics.subscribe(device_id);
         if first {

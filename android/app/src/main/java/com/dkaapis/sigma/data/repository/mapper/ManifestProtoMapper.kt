@@ -62,6 +62,7 @@ class ManifestProtoMapper {
                             durationSeconds = block.durationSeconds,
                             isMuted = block.isMuted,
                             volumeLevel = block.volumeLevel,
+                            rotation = ((block.rotation % 360) + 360) % 360,
                             playlistItems = if (block.hasPlaylist()) {
                                 block.playlist.itemsList.mapIndexed { k, item ->
                                     LayerPlaylistItem(

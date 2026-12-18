@@ -1,6 +1,9 @@
 package com.dkaapis.sigma.presentation.player.canvas
 
 import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import com.dkaapis.sigma.domain.model.LayerZone
 import com.dkaapis.sigma.domain.model.ZoneWidgetType
 import com.dkaapis.sigma.presentation.player.canvas.model.ZoneRenderContextPayload
@@ -72,6 +75,9 @@ class PlayerZoneManager {
             zoneViewPairs.add(Pair(zone, zoneView))
 
             val widgetBlock = zone.blocks.find { it.widgetType != ZoneWidgetType.NONE }
+            val primaryBlock = widgetBlock ?: zone.blocks.firstOrNull()
+            val blockRotation = (((primaryBlock?.rotation ?: 0) % 360) + 360) % 360
+            val hasBlockRotation = blockRotation != 0
             if (widgetBlock != null) {
                 val widgetView = widgetFactory.createWidgetView(
                     activity = activity,
@@ -88,10 +94,10 @@ class PlayerZoneManager {
                     onQueueCreated = payload.onQueueReady,
                     onDuckingChanged = payload.onDuckingChanged,
                     onQueueTapNext = payload.onQueueTapNext,
-                    useTextureViewForLiveStream = isRotated
+                    useTextureViewForLiveStream = isRotated || hasBlockRotation
                 )
                 widgetView?.let {
-                    zoneView.addView(it)
+                    attachRotatedView(zoneView, it, blockRotation)
                     if (widgetBlock.widgetType != ZoneWidgetType.LIVESTREAM) {
                         val kind = when (widgetBlock.widgetType) {
                             ZoneWidgetType.QUEUE -> "QUEUE"
@@ -121,18 +127,18 @@ class PlayerZoneManager {
                         zone.width == manifest.canvasWidth &&
                         zone.height == manifest.canvasHeight &&
                         zone.borderRadius <= 0
-                    val useTextureView = !isFullscreenZone || isRotated
+                    val useTextureView = !isFullscreenZone || isRotated || hasBlockRotation
                     val view = renderer.createPlaylistView(
                         parent = zoneView,
                         playlist = videoItems,
                         startWhenReady = false,
                         useTextureView = useTextureView
                     )
-                    zoneView.addView(view)
+                    attachRotatedView(zoneView, view, blockRotation)
                 } else if (firstImageFile != null) {
                     val renderer = ImageZoneRenderer(activity)
                     val view = renderer.createView(zoneView, firstImageFile)
-                    zoneView.addView(view)
+                    attachRotatedView(zoneView, view, blockRotation)
                     staticZoneDiagnostics.add(
                         StreamCommon.ZoneDiagnostics.newBuilder()
                             .setZoneId(zone.id)
@@ -207,6 +213,34 @@ class PlayerZoneManager {
         liveStreamRenderers.forEach { it.release() }
         liveStreamRenderers.clear()
         staticZoneDiagnostics.clear()
+    }
+
+    private fun attachRotatedView(zoneView: ZoneContainerView, view: View, rotationDeg: Int) {
+        val normalized = ((rotationDeg % 360) + 360) % 360
+        if (normalized == 0) {
+            zoneView.addView(view)
+            return
+        }
+        view.rotation = normalized.toFloat()
+        if (normalized == 90 || normalized == 270) {
+            zoneView.addView(view, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            ))
+            zoneView.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+                val zoneW = right - left
+                val zoneH = bottom - top
+                if (zoneW > 0 && zoneH > 0) {
+                    val lp = view.layoutParams
+                    if (lp.width != zoneH || lp.height != zoneW) {
+                        view.layoutParams = FrameLayout.LayoutParams(zoneH, zoneW, Gravity.CENTER)
+                    }
+                }
+            }
+        } else {
+            zoneView.addView(view)
+        }
     }
 
     companion object {

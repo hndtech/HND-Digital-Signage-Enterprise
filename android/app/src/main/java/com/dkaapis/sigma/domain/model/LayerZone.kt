@@ -30,6 +30,7 @@ data class LayerBlock(
     val durationSeconds: Int = 10,
     val isMuted: Boolean = false,
     val volumeLevel: Int = 100,
+    val rotation: Int = 0,
     val playlistItems: List<LayerPlaylistItem> = emptyList()
 )
 
