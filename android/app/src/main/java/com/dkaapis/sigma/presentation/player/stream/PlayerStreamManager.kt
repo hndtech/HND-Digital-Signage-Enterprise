@@ -80,6 +80,7 @@ class PlayerStreamManager(
         onConnected: suspend () -> Unit
     ) {
         if (deviceId.isBlank()) return
+        if (streamJob?.isActive == true && currentDeviceId == deviceId) return
         stopStream()
         currentDeviceId = deviceId
 

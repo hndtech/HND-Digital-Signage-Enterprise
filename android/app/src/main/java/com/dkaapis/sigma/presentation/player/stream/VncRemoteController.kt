@@ -170,6 +170,31 @@ class VncRemoteController(
     private fun executeSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long) {
         val acc = KioskAccessibilityService.weakInstance?.get()
         if (acc != null && acc.performSwipe(x1, y1, x2, y2, durationMs)) return
+
+        val activity = activityProvider() ?: return
+        activity.runOnUiThread {
+            val decor = activity.window?.decorView ?: return@runOnUiThread
+            val sx = x1.coerceIn(0f, 1f) * decor.width
+            val sy = y1.coerceIn(0f, 1f) * decor.height
+            val ex = x2.coerceIn(0f, 1f) * decor.width
+            val ey = y2.coerceIn(0f, 1f) * decor.height
+            val downTime = SystemClock.uptimeMillis()
+            val steps = 8
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, sx, sy, 0)
+            decor.dispatchTouchEvent(down)
+            down.recycle()
+            for (i in 1..steps) {
+                val t = i.toFloat() / steps
+                val mx = sx + (ex - sx) * t
+                val my = sy + (ey - sy) * t
+                val move = MotionEvent.obtain(downTime, downTime + (durationMs * i / steps), MotionEvent.ACTION_MOVE, mx, my, 0)
+                decor.dispatchTouchEvent(move)
+                move.recycle()
+            }
+            val up = MotionEvent.obtain(downTime, downTime + durationMs, MotionEvent.ACTION_UP, ex, ey, 0)
+            decor.dispatchTouchEvent(up)
+            up.recycle()
+        }
     }
 
     private fun executeKey(key: String) {

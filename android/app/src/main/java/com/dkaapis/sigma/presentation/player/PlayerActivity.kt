@@ -269,15 +269,19 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
             )
         )
 
-        streamManager = PlayerStreamManager(
-            scope = lifecycleScope,
-            channelFactory = channelFactory,
-            tokenStorage = tokenStorage,
-            listener = this
-        )
         val collector = DiagnosticsCollector(this, zoneManager) { sleep.isSleeping }
-        streamManager.diagnosticsProvider = collector::snapshot
-        streamManager.activeActivityProvider = { this }
+        runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(
+                applicationContext,
+                Intent(applicationContext, PlayerForegroundService::class.java)
+            )
+        }
+        streamManager = PlayerForegroundService.attachActivity(
+            activity = this,
+            listener = this,
+            diagnosticsProvider = collector::snapshot,
+            onConnected = { reconcileQueueState() }
+        )
     }
 
     private fun setupViews() {
@@ -1031,7 +1035,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         keys.cancelPending()
         sleep.releaseLocks()
         audioManager.release()
-        streamManager.stopStream()
+        PlayerForegroundService.detachActivity(this)
         telemetryManager.stop()
         zoneManager.release()
     }

@@ -93,6 +93,7 @@
         <service
             android:name="com.dkaapis.sigma.service.PlayerForegroundService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
 
         <!-- ══ Watchdog Service (Anti-Freeze & KeepAlive) ══ -->

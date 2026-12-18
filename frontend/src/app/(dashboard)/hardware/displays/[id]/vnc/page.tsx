@@ -37,7 +37,7 @@ type VncFrame = {
 };
 
 export default function DisplayVncPage() {
-  const { deviceId, isLiveConnected } = useDisplayDetail();
+  const { device, deviceId, isLiveConnected } = useDisplayDetail();
   const canControl = useCan(['can_manage_distribution']);
 
   const [sessionActive, setSessionActive] = useState(false);
@@ -172,19 +172,20 @@ export default function DisplayVncPage() {
     };
   }, [sessionActive, deviceId, sendVncPayload]);
 
-  const getNormalizedCoords = (e: React.MouseEvent<HTMLImageElement>) => {
+  const getNormalizedCoords = (e: React.PointerEvent<HTMLImageElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
     const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
     return { x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) };
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
     if (!sessionActive || !canControl) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragStartRef.current = getNormalizedCoords(e);
   };
 
-  const handleMouseUp = (e: React.MouseEvent<HTMLImageElement>) => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
     if (!sessionActive || !canControl || !dragStartRef.current) return;
     const end = getNormalizedCoords(e);
     const start = dragStartRef.current;
@@ -192,19 +193,23 @@ export default function DisplayVncPage() {
 
     const dx = Math.abs(end.x - start.x);
     const dy = Math.abs(end.y - start.y);
-    if (dx > 0.03 || dy > 0.03) {
+    if (dx > 0.025 || dy > 0.025) {
       void sendVncPayload({
         action: 'swipe',
         x1: start.x,
         y1: start.y,
         x2: end.x,
         y2: end.y,
-        durationMs: 250,
+        durationMs: 240,
       });
     } else {
       void sendVncPayload({ action: 'tap', x: end.x, y: end.y });
     }
   };
+
+  const frameW = frame?.width || device?.screenWidth || 16;
+  const frameH = frame?.height || device?.screenHeight || 9;
+  const isPortraitFrame = frameH > frameW;
 
   const handleKey = async (key: string) => {
     if (!canControl) return;
@@ -240,6 +245,9 @@ export default function DisplayVncPage() {
             <MonitorSmartphone size={18} color="var(--primary-600)" />
             <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
               Embedded VNC Viewer
+            </span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              {isPortraitFrame ? 'Portrait' : 'Landscape'} {frame?.width && frame?.height ? `(${frame.width}×${frame.height})` : ''}
             </span>
             <span style={{ fontSize: '0.75rem', color: sessionActive ? 'var(--accent-emerald)' : 'var(--text-muted)', fontWeight: 600 }}>
               {statusMsg} {sessionActive && fpsCount > 0 ? `(${fpsCount} FPS)` : ''}
@@ -297,46 +305,61 @@ export default function DisplayVncPage() {
 
         <div
           style={{
-            position: 'relative',
-            width: '100%',
-            minHeight: 420,
-            backgroundColor: '#090d16',
-            borderRadius: 10,
-            border: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            overflow: 'hidden',
+            padding: '12px 0',
+            width: '100%',
           }}
         >
-          {!isLiveConnected ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 24 }}>
-              <WifiOff size={32} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
-              <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Player sedang offline</div>
-            </div>
-          ) : frame?.jpegData ? (
-            <img
-              ref={imgRef}
-              src={`data:image/jpeg;base64,${frame.jpegData}`}
-              alt="Live Player Screen"
-              draggable={false}
-              onMouseDown={handleMouseDown}
-              onMouseUp={handleMouseUp}
-              style={{
-                maxWidth: '100%',
-                maxHeight: '70vh',
-                objectFit: 'contain',
-                cursor: sessionActive ? 'crosshair' : 'default',
-                userSelect: 'none',
-              }}
-            />
-          ) : (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 24, fontSize: '0.8125rem' }}>
-              {sessionActive
-                ? 'Menunggu frame layar pertama dari Android Player...'
-                : 'Klik "Mulai Remote VNC" untuk melihat layar TV secara live dan mengirim klik/swipe.'}
-            </div>
-          )}
+          <div
+            style={{
+              position: 'relative',
+              aspectRatio: `${frameW} / ${frameH}`,
+              width: isPortraitFrame ? 'auto' : '100%',
+              height: isPortraitFrame ? 'min(72vh, 640px)' : 'auto',
+              maxWidth: '100%',
+              maxHeight: '72vh',
+              backgroundColor: '#090d16',
+              borderRadius: 16,
+              border: '3px solid var(--border-strong)',
+              boxShadow: '0 14px 36px rgba(0, 0, 0, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {!isLiveConnected ? (
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 24 }}>
+                <WifiOff size={32} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Player sedang offline</div>
+              </div>
+            ) : frame?.jpegData ? (
+              <img
+                ref={imgRef}
+                src={`data:image/jpeg;base64,${frame.jpegData}`}
+                alt="Live Player Screen"
+                draggable={false}
+                onPointerDown={handlePointerDown}
+                onPointerUp={handlePointerUp}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  cursor: sessionActive ? 'crosshair' : 'default',
+                  userSelect: 'none',
+                  touchAction: 'none',
+                }}
+              />
+            ) : (
+              <div style={{ textAlign: 'center', color: '#94a3b8', padding: 24, fontSize: '0.8125rem' }}>
+                {sessionActive
+                  ? 'Menunggu frame layar pertama dari Android Player...'
+                  : 'Klik "Mulai Remote VNC" untuk melihat layar TV secara live dan mengirim klik/swipe.'}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -450,6 +473,27 @@ export default function DisplayVncPage() {
             <span>Apps</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          className="btn btn-outline"
+          disabled={!isLiveConnected}
+          onClick={() =>
+            void sendVncPayload({
+              action: 'swipe',
+              x1: 0.02,
+              y1: 0.5,
+              x2: 0.45,
+              y2: 0.5,
+              durationMs: 220,
+            })
+          }
+          style={{ width: '100%', padding: '8px 10px', fontSize: '0.75rem' }}
+          title="Kirim gesture Swipe Back dari tepi kiri"
+        >
+          <ArrowLeft size={14} />
+          <span>Swipe Back (Gesture)</span>
+        </button>
 
         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
           Klik langsung pada layar untuk tap, atau tahan &amp; geser untuk swipe. Navigasi sistem penuh membutuhkan layanan aksesibilitas aktif di TV.
