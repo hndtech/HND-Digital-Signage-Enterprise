@@ -101,11 +101,11 @@
             android:name="com.dkaapis.sigma.service.WatchdogService"
             android:exported="false" />
 
-        <!-- ══ Kiosk Accessibility Service for Google TV Launcher Override (Optional, disabled by default to pass Play Protect) ══ -->
+        <!-- ══ Accessibility Service untuk Kiosk Google TV & Remote VNC Global (Capture + Gesture) ══ -->
         <service
             android:name="com.dkaapis.sigma.service.KioskAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

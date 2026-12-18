@@ -14,12 +14,16 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.dkaapis.sigma.DkaSignageApp
 import com.dkaapis.sigma.data.grpc.GrpcChannelFactory
+import com.dkaapis.sigma.data.local.ManifestStorage
+import com.dkaapis.sigma.data.local.MediaDiskCache
 import com.dkaapis.sigma.data.local.TokenStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
 import com.dkaapis.sigma.presentation.player.stream.OnDeviceEventListener
 import com.dkaapis.sigma.presentation.player.stream.PlayerStreamManager
 import com.dkaapis.sigma.presentation.player.stream.model.ChunkProgressModel
 import com.dkaapis.sigma.presentation.player.stream.model.QueueCallEventModel
+import com.dkaapis.sigma.presentation.player.telemetry.PlayerDeviceCommandHandler
+import com.dkaapis.sigma.presentation.player.telemetry.PlayerScreenshotHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,11 +136,39 @@ class PlayerForegroundService : Service() {
             }
 
             override fun onClearCache() {
-                activeListener?.onClearCache()
+                val listener = activeListener
+                if (listener != null) {
+                    listener.onClearCache()
+                } else {
+                    val ctx = sharedAppContext ?: return
+                    runCatching {
+                        MediaDiskCache(ctx).clearAllCache()
+                        ManifestStorage(ctx).clear()
+                    }
+                    launchPlayerFromBackground(ctx)
+                }
             }
 
             override fun onCaptureScreenshot() {
-                activeListener?.onCaptureScreenshot()
+                val listener = activeListener
+                if (listener != null) {
+                    listener.onCaptureScreenshot()
+                } else {
+                    val ctx = sharedAppContext ?: return
+                    val scope = sharedScope ?: return
+                    val devId = TokenStorage(ctx).getDeviceId().orEmpty()
+                    if (devId.isBlank()) return
+                    KioskAccessibilityService.weakInstance?.get()?.captureScreenJpeg(1280, 80) { bytes, _, _ ->
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            PlayerScreenshotHelper().uploadScreenshot(
+                                scope = scope,
+                                channelFactory = GrpcChannelFactory(ctx),
+                                deviceId = devId,
+                                imageBytes = bytes
+                            ) {}
+                        }
+                    }
+                }
             }
 
             override fun onReboot() {
@@ -149,11 +181,27 @@ class PlayerForegroundService : Service() {
             }
 
             override fun onUnpair() {
-                activeListener?.onUnpair()
+                val listener = activeListener
+                if (listener != null) {
+                    listener.onUnpair()
+                } else {
+                    val ctx = sharedAppContext ?: return
+                    runCatching {
+                        TokenStorage(ctx).clear()
+                        ManifestStorage(ctx).clear()
+                        sharedStreamManager?.stopStream()
+                        ctx.stopService(Intent(ctx, PlayerForegroundService::class.java))
+                    }
+                }
             }
 
             override fun onScreenSleep() {
-                activeListener?.onScreenSleep()
+                val listener = activeListener
+                if (listener != null) {
+                    listener.onScreenSleep()
+                } else {
+                    sharedAppContext?.let { PlayerDeviceCommandHandler().trySetDisplayPowerByCec(it, turnOn = false) }
+                }
             }
 
             override fun onScreenWake() {
@@ -161,7 +209,10 @@ class PlayerForegroundService : Service() {
                 if (listener != null) {
                     listener.onScreenWake()
                 } else {
-                    sharedAppContext?.let { launchPlayerFromBackground(it) }
+                    sharedAppContext?.let {
+                        PlayerDeviceCommandHandler().trySetDisplayPowerByCec(it, turnOn = true)
+                        launchPlayerFromBackground(it)
+                    }
                 }
             }
 
@@ -225,13 +276,20 @@ class PlayerForegroundService : Service() {
         }
 
         private fun launchPlayerFromBackground(context: Context) {
+            val intent = Intent(context, PlayerActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
             runCatching {
-                val intent = Intent(context, PlayerActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
                 context.startActivity(intent)
             }.onFailure { err ->
-                Log.w(TAG, "Gagal membuka PlayerActivity dari service: ${err.message}")
+                Log.w(TAG, "Direct startActivity dari service diblokir (${err.message}); menjadwalkan Alarm fallback.")
+            }
+            runCatching {
+                val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                val pi = PendingIntent.getActivity(context, 4102, intent, piFlags)
+                val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+                am?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 300L, pi)
             }
         }
     }
