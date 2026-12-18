@@ -21,6 +21,14 @@ import { useCan } from '@/lib/permissions';
 
 const COMMAND_VNC_CONTROL = 7 as ServerCommandType;
 
+const VNC_QUALITY_PRESETS = {
+  low: { label: 'Hemat (10 FPS)', fps: 10, maxWidth: 640, quality: 55 },
+  balanced: { label: 'Seimbang (15 FPS)', fps: 15, maxWidth: 800, quality: 65 },
+  smooth: { label: 'Halus HD (24 FPS)', fps: 24, maxWidth: 960, quality: 75 },
+} as const;
+
+type VncQualityKey = keyof typeof VNC_QUALITY_PRESETS;
+
 type VncFrame = {
   timestampMs?: number;
   width?: number;
@@ -33,6 +41,7 @@ export default function DisplayVncPage() {
   const canControl = useCan(['can_manage_distribution']);
 
   const [sessionActive, setSessionActive] = useState(false);
+  const [qualityKey, setQualityKey] = useState<VncQualityKey>('balanced');
   const [frame, setFrame] = useState<VncFrame | null>(null);
   const [fpsCount, setFpsCount] = useState(0);
   const [statusMsg, setStatusMsg] = useState('Sesi VNC belum aktif');
@@ -54,11 +63,33 @@ export default function DisplayVncPage() {
     [deviceId, canControl]
   );
 
-  const startSession = useCallback(async () => {
-    setSessionActive(true);
-    setStatusMsg('Menghubungkan ke layar player...');
-    await sendVncPayload({ action: 'start', fps: 6, maxWidth: 800 });
-  }, [sendVncPayload]);
+  const startSession = useCallback(
+    async (presetKey: VncQualityKey = qualityKey) => {
+      const preset = VNC_QUALITY_PRESETS[presetKey];
+      setSessionActive(true);
+      setStatusMsg('Menghubungkan ke layar player...');
+      await sendVncPayload({
+        action: 'start',
+        fps: preset.fps,
+        maxWidth: preset.maxWidth,
+        quality: preset.quality,
+      });
+    },
+    [qualityKey, sendVncPayload]
+  );
+
+  const handleQualityChange = async (nextKey: VncQualityKey) => {
+    setQualityKey(nextKey);
+    if (sessionActive) {
+      const preset = VNC_QUALITY_PRESETS[nextKey];
+      await sendVncPayload({
+        action: 'start',
+        fps: preset.fps,
+        maxWidth: preset.maxWidth,
+        quality: preset.quality,
+      });
+    }
+  };
 
   const stopSession = useCallback(async () => {
     setSessionActive(false);
@@ -215,13 +246,36 @@ export default function DisplayVncPage() {
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <select
+              value={qualityKey}
+              onChange={(e) => void handleQualityChange(e.target.value as VncQualityKey)}
+              aria-label="Kualitas stream VNC"
+              style={{
+                height: 34,
+                padding: '0 10px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                borderRadius: 8,
+                backgroundColor: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+              }}
+            >
+              {Object.entries(VNC_QUALITY_PRESETS).map(([key, p]) => (
+                <option key={key} value={key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+
             {!sessionActive ? (
               <button
                 type="button"
                 className="btn btn-primary"
                 disabled={!isLiveConnected}
-                onClick={startSession}
+                onClick={() => void startSession()}
                 style={{ padding: '7px 14px' }}
               >
                 <Play size={14} />

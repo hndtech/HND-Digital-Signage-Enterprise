@@ -41,9 +41,10 @@ class VncRemoteController(
 
         when (action) {
             "start" -> {
-                val fps = json.optInt("fps", 6).coerceIn(1, 12)
+                val fps = json.optInt("fps", 15).coerceIn(1, 30)
                 val maxWidth = json.optInt("maxWidth", 800).coerceIn(320, 1280)
-                startCapture(fps, maxWidth)
+                val quality = json.optInt("quality", 65).coerceIn(30, 90)
+                startCapture(fps, maxWidth, quality)
             }
             "stop" -> stopCapture()
             "tap" -> {
@@ -66,20 +67,20 @@ class VncRemoteController(
         }
     }
 
-    private fun startCapture(fps: Int, maxWidth: Int) {
+    private fun startCapture(fps: Int, maxWidth: Int, quality: Int) {
         captureJob?.cancel()
         lastActivityAtMs = System.currentTimeMillis()
-        val intervalMs = (1000L / fps).coerceAtLeast(80L)
+        val intervalMs = (1000L / fps).coerceAtLeast(33L)
 
         captureJob = scope.launch(Dispatchers.Default) {
-            Log.i(TAG, "Memulai sesi capture VNC (${fps} FPS, maxWidth=${maxWidth}px)")
+            Log.i(TAG, "Memulai sesi capture VNC (${fps} FPS, maxWidth=${maxWidth}px, quality=${quality}%)")
             while (isActive) {
                 if (System.currentTimeMillis() - lastActivityAtMs > IDLE_TIMEOUT_MS) {
                     Log.i(TAG, "Sesi VNC idle > 5 menit, menghentikan capture otomatis.")
                     break
                 }
                 if (captureInFlight.compareAndSet(false, true)) {
-                    captureSingleFrame(maxWidth, 65) { bytes, w, h ->
+                    captureSingleFrame(maxWidth, quality) { bytes, w, h ->
                         captureInFlight.set(false)
                         if (bytes != null && bytes.isNotEmpty()) {
                             onFrameReady(bytes, w, h)
@@ -117,23 +118,21 @@ class VncRemoteController(
                 onDone(null, 0, 0)
                 return@runOnUiThread
             }
-            val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            val w = decor.width
+            val h = decor.height
+            val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
+            val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
+            // GPU hardware downscaling directly into targetW x targetH avoids full-res bitmap allocation per frame
+            val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
             try {
                 PixelCopy.request(window, bitmap, { copyResult ->
                     if (copyResult == PixelCopy.SUCCESS) {
                         scope.launch(Dispatchers.Default) {
-                            var scaled: Bitmap? = null
                             try {
-                                val w = bitmap.width
-                                val h = bitmap.height
-                                val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
-                                val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
-                                scaled = if (w > targetW) Bitmap.createScaledBitmap(bitmap, targetW, targetH, true) else bitmap
                                 val out = ByteArrayOutputStream()
-                                scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 85), out)
-                                onDone(out.toByteArray(), scaled.width, scaled.height)
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 90), out)
+                                onDone(out.toByteArray(), targetW, targetH)
                             } finally {
-                                if (scaled != null && scaled !== bitmap) scaled.recycle()
                                 bitmap.recycle()
                             }
                         }
