@@ -1,12 +1,18 @@
 package com.dkaapis.sigma.presentation.player.telemetry
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import com.dkaapis.sigma.data.local.ManifestStorage
 import com.dkaapis.sigma.data.local.MediaDiskCache
 import com.dkaapis.sigma.presentation.restart.RestartActivity
+import com.dkaapis.sigma.receiver.SignageDeviceAdminReceiver
+import com.dkaapis.sigma.service.KioskAccessibilityService
 
 /**
  * Eksekutor perintah perangkat keras dari CMS (Reboot & ClearCache)
@@ -142,6 +148,40 @@ class PlayerDeviceCommandHandler {
                         standbyMethod.invoke(hdmiService, 4, 0) // DEVICE_PLAYBACK (4) -> ADDR_TV (0)
                     }
                     handled = true
+                }
+            }
+        }
+
+        // 5. Fallback non-root untuk Sleep / Wake pada perangkat Android standar (HP/STB/TV)
+        if (!handled) {
+            if (turnOn) {
+                runCatching {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    @Suppress("DEPRECATION")
+                    val wl = pm?.newWakeLock(
+                        PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                        "sigma:RemoteWake"
+                    )
+                    wl?.acquire(3000L)
+                    if (wl?.isHeld == true) wl.release()
+                    handled = true
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val acc = KioskAccessibilityService.weakInstance?.get()
+                    if (acc != null && acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) {
+                        handled = true
+                    }
+                }
+                if (!handled) {
+                    runCatching {
+                        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+                        val admin = ComponentName(context, SignageDeviceAdminReceiver::class.java)
+                        if (dpm != null && dpm.isAdminActive(admin)) {
+                            dpm.lockNow()
+                            handled = true
+                        }
+                    }
                 }
             }
         }
