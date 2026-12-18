@@ -1,7 +1,9 @@
 package com.dkaapis.sigma.service
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -68,6 +70,23 @@ class PlayerForegroundService : Service() {
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Gagal menjalankan startForeground (layanan tetap berjalan normal): ${t.message}")
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        Log.i(TAG, "Task dihapus dari Recents; menjadwalkan PlayerForegroundService agar tetap hidup.")
+        runCatching {
+            val restartIntent = Intent(applicationContext, PlayerForegroundService::class.java)
+            val piFlags = PendingIntent.FLAG_ONE_SHOT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(applicationContext, 4101, restartIntent, piFlags)
+            } else {
+                PendingIntent.getService(applicationContext, 4101, restartIntent, piFlags)
+            }
+            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            am?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 500L, pi)
         }
     }
 
