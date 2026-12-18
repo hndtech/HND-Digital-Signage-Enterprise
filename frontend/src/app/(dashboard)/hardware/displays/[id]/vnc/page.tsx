@@ -69,31 +69,74 @@ export default function DisplayVncPage() {
   useEffect(() => {
     if (!sessionActive || !deviceId) return;
 
-    const source = new EventSource(
-      `/api/grpc/distribution/stream/WatchDeviceDiagnostics?deviceId=${encodeURIComponent(deviceId)}`
-    );
+    let active = true;
+    const controller = new AbortController();
 
-    source.onmessage = (event) => {
+    const getToken = () => {
       try {
-        const parsed = JSON.parse(event.data);
-        if (parsed?.vncFrame?.jpegData) {
-          setFrame(parsed.vncFrame);
-          setStatusMsg('Terhubung • Live');
-          const now = Date.now();
-          frameTicksRef.current = [...frameTicksRef.current.filter((t) => now - t < 1000), now];
-          setFpsCount(frameTicksRef.current.length);
-        }
+        return JSON.parse(localStorage.getItem('dkasigma_session') || '{}').token || '';
       } catch {
-        // Ignore malformed SSE chunk
+        return '';
       }
     };
 
-    source.onerror = () => {
-      setStatusMsg('Menunggu stream layar dari player...');
+    const readStream = async () => {
+      while (active) {
+        try {
+          const token = getToken();
+          const response = await fetch(
+            `/api/grpc/distribution/stream/WatchDeviceDiagnostics?deviceId=${encodeURIComponent(deviceId)}`,
+            {
+              headers: token ? { authorization: `Bearer ${token}` } : {},
+              signal: controller.signal,
+            }
+          );
+          if (!response.ok || !response.body) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          setStatusMsg('Menunggu frame layar dari player...');
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+
+          while (active) {
+            const { done, value } = await reader.read();
+            buffer += decoder.decode(value, { stream: !done });
+            const blocks = buffer.split('\n\n');
+            buffer = blocks.pop() || '';
+            for (const block of blocks) {
+              const dataLine = block
+                .split('\n')
+                .find((line) => line.startsWith('data: '));
+              if (!dataLine) continue;
+              try {
+                const parsed = JSON.parse(dataLine.slice(6));
+                if (parsed?.vncFrame?.jpegData) {
+                  setFrame(parsed.vncFrame);
+                  setStatusMsg('Terhubung • Live');
+                  const now = Date.now();
+                  frameTicksRef.current = [...frameTicksRef.current.filter((t) => now - t < 1000), now];
+                  setFpsCount(frameTicksRef.current.length);
+                }
+              } catch {
+                // Ignore malformed chunk
+              }
+            }
+            if (done) break;
+          }
+        } catch (err: any) {
+          if (!active || err?.name === 'AbortError') break;
+          setStatusMsg(`Menunggu stream (${err?.message || 'reconnecting'})...`);
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
     };
 
+    void readStream();
+
     return () => {
-      source.close();
+      active = false;
+      controller.abort();
       void sendVncPayload({ action: 'stop' });
     };
   }, [sessionActive, deviceId, sendVncPayload]);
