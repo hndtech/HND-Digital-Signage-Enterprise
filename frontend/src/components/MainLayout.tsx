@@ -30,9 +30,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           >
             <div
               style={{
-                maxWidth: isFullscreen ? 'none' : '1440px',
                 width: '100%',
-                margin: '0 auto',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: isFullscreen ? 0 : '24px',
