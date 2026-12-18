@@ -28,6 +28,11 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        host_ip: 0.0.0.0
     depends_on:
       - dka-product-sigma-backend
     networks:
@@ -53,7 +58,7 @@ services:
       RUST_HEALTHY_CHECK_HTTP: "false"
       RUST_HEALTHY_CHECK_GRPC: "false"
       RUST_CARGO_WATCH_SKIP: "false"
-      MQTT_HOST: dka-development-mqtt
+      MQTT_HOST: dka-product-sigma-mqtt
       MQTT_PORT: ${MQTT_PORT:-1883}
       MQTT_USERNAME: ${MQTT_USERNAME:-}
       MQTT_PASSWORD: ${MQTT_PASSWORD:-}
@@ -67,6 +72,7 @@ services:
         target: /home/app
     depends_on:
       - dka-product-sigma-streamer
+      - dka-product-sigma-mqtt
     networks:
       - dka-internal
 
@@ -112,8 +118,84 @@ services:
       MTX_PATHDEFAULTS_RUNONDEMANDCLOSEAFTER: "10s"
       MTX_PATHDEFAULTS_RUNONREADY: "sh -c 'case \"$$MTX_PATH\" in live/*) ffmpeg -hide_banner -loglevel error -fflags +nobuffer+discardcorrupt+flush_packets -flags low_delay -rtsp_transport tcp -i rtsp://127.0.0.1:8554/$$MTX_PATH -map 0:v:0 -map 0:a:0? -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -bf 0 -vf \"scale=min(1280\\,iw):-2,format=yuv420p\" -b:v 1800k -maxrate 2200k -bufsize 1100k -g 30 -keyint_min 30 -sc_threshold 0 -c:a libopus -b:a 96k -ar 48000 -ac 2 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/webrtc/$$MTX_PATH & ffmpeg -hide_banner -loglevel error -fflags +nobuffer+discardcorrupt+flush_packets -flags low_delay -rtsp_transport tcp -i rtsp://127.0.0.1:8554/$$MTX_PATH -map 0:v:0 -map 0:a:0? -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -level:v 3.1 -bf 0 -vf \"fps=30,scale=min(1280\\,iw):-2,format=yuv420p\" -b:v 1300k -maxrate 1500k -bufsize 750k -g 30 -keyint_min 30 -sc_threshold 0 -c:a aac -b:a 128k -ar 48000 -ac 2 -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/hd/$$MTX_PATH & wait ;; *) sleep 86400 ;; esac'"
       MTX_PATHDEFAULTS_RUNONREADYRESTART: "yes"
+    ports:
+      - target: 1935
+        published: 1935
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 8189
+        published: 8189
+        protocol: udp
+        host_ip: 0.0.0.0
+      - target: 8189
+        published: 8189
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 8890
+        published: 8890
+        protocol: udp
+        host_ip: 0.0.0.0
+      - target: 8554
+        published: 8554
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 8000
+        published: 8000
+        protocol: udp
+        host_ip: 0.0.0.0
+      - target: 8001
+        published: 8001
+        protocol: udp
+        host_ip: 0.0.0.0
+      - target: 8888
+        published: 8888
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 8889
+        published: 8889
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 9997
+        published: 9997
+        protocol: tcp
+        host_ip: 0.0.0.0
     networks:
       - dka-internal
+
+  # MQTT Broker for IoT Queue Buttons (ESP32 / Arduino)
+  dka-product-sigma-mqtt:
+    image: emqx/emqx:5.8.0
+    container_name: dka-product-sigma-mqtt
+    hostname: dka-product-sigma-mqtt
+    restart: always
+    environment:
+      TZ: Asia/Makassar
+    ports:
+      - target: 1883
+        published: 1883
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 18083
+        published: 18083
+        protocol: tcp
+        host_ip: 0.0.0.0
+      - target: 8083
+        published: 8083
+        protocol: tcp
+        host_ip: 0.0.0.0
+    volumes:
+      - type: volume
+        source: sigma_mqtt_data
+        target: /opt/emqx/data
+      - type: volume
+        source: sigma_mqtt_log
+        target: /opt/emqx/log
+    networks:
+      - dka-internal
+
+volumes:
+  sigma_mqtt_data:
+  sigma_mqtt_log:
 
 networks:
   dka-internal:

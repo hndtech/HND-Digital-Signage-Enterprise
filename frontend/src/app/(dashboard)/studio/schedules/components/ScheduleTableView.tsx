@@ -6,7 +6,7 @@ import { api, Device, DisplayGroup } from '@/lib/services';
 import { useCan } from '@/lib/permissions';
 import type { Schedule, ScheduleEvent } from '@/lib/services/studio/schedule.types';
 import { Pagination } from '@/components/ui/Pagination';
-import { TableDataValue } from '@/components/ui/TableDataValue';
+import { TableDataValue, TableStatus } from '@/components/ui/TableDataValue';
 import { SingleSelect } from '@/components/ui/SingleSelect';
 import {
   CalendarDays,
@@ -19,6 +19,11 @@ import {
   Monitor,
   Users,
   RotateCcw,
+  PlayCircle,
+  CalendarClock,
+  AlertCircle,
+  CircleDashed,
+  CheckCircle2,
 } from 'lucide-react';
 
 function resolveScheduleStatus(
@@ -26,28 +31,22 @@ function resolveScheduleStatus(
   hasTargets: boolean
 ): {
   label: string;
-  bg: string;
-  color: string;
-  border: string;
-  isLive: boolean;
+  tone: 'primary' | 'emerald' | 'amber' | 'rose' | 'violet' | 'cyan';
+  icon: typeof PlayCircle;
 } {
   if (!event) {
     return {
       label: 'Kosong',
-      bg: 'var(--bg-surface-elevated)',
-      color: 'var(--text-muted)',
-      border: 'var(--border-subtle)',
-      isLive: false,
+      tone: 'primary',
+      icon: CircleDashed,
     };
   }
 
   if (event.isCurrentActive) {
     return {
       label: 'Sedang Berfungsi',
-      bg: 'rgba(16, 185, 129, 0.14)',
-      color: 'var(--accent-emerald)',
-      border: 'rgba(16, 185, 129, 0.35)',
-      isLive: true,
+      tone: 'emerald',
+      icon: PlayCircle,
     };
   }
 
@@ -56,29 +55,23 @@ function resolveScheduleStatus(
   if (event.endDate && todayKey > event.endDate.slice(0, 10)) {
     return {
       label: 'Berakhir',
-      bg: 'var(--bg-surface-elevated)',
-      color: 'var(--text-muted)',
-      border: 'var(--border-subtle)',
-      isLive: false,
+      tone: 'rose',
+      icon: CheckCircle2,
     };
   }
 
   if (!hasTargets) {
     return {
       label: 'Tanpa Target',
-      bg: 'rgba(245, 158, 11, 0.12)',
-      color: 'var(--accent-amber)',
-      border: 'rgba(245, 158, 11, 0.3)',
-      isLive: false,
+      tone: 'amber',
+      icon: AlertCircle,
     };
   }
 
   return {
     label: 'Terjadwal',
-    bg: 'rgba(59, 130, 246, 0.12)',
-    color: 'var(--primary-400)',
-    border: 'rgba(59, 130, 246, 0.28)',
-    isLive: false,
+    tone: 'primary',
+    icon: CalendarClock,
   };
 }
 
@@ -543,27 +536,9 @@ export default function ScheduleTableView() {
                         </div>
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            color: status.color,
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: '6px',
-                              height: '6px',
-                              borderRadius: '50%',
-                              backgroundColor: status.color,
-                              boxShadow: status.isLive ? `0 0 6px ${status.color}` : 'none',
-                            }}
-                          />
+                        <TableStatus icon={status.icon} tone={status.tone}>
                           {status.label}
-                        </span>
+                        </TableStatus>
                       </td>
                       <td>
                         {ev ? (
