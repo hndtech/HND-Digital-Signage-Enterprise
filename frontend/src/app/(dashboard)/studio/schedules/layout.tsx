@@ -73,19 +73,10 @@ export default function SchedulesLayout({ children }: SchedulesLayoutProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
             onClick={() => setEmergencyOpen(true)}
+            className="btn btn-danger"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
               padding: '8px 14px',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(239, 68, 68, 0.15)',
               color: 'var(--accent-rose)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              cursor: 'pointer',
-              fontSize: '0.8125rem',
-              fontWeight: 700,
-              transition: 'all 0.2s ease',
             }}
             title="Siarkan Peringatan Darurat Langsung ke Display Player"
           >

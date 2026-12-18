@@ -210,19 +210,16 @@ export default function DisplayListView() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* Live Status Badge */}
+          {/* Live Status Indicator */}
           <div
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '6px 12px',
-              borderRadius: '9999px',
-              backgroundColor: isSseConnected ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-surface-elevated)',
-              border: isSseConnected ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid var(--border-subtle)',
+              gap: '6px',
               color: isSseConnected ? 'var(--accent-emerald)' : 'var(--text-muted)',
-              fontSize: '0.72rem',
+              fontSize: '0.75rem',
               fontWeight: 600,
+              whiteSpace: 'nowrap',
             }}
           >
             {isSseConnected ? <Radio size={13} /> : <WifiOff size={13} />}

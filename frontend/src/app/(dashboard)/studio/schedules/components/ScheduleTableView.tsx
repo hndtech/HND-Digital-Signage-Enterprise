@@ -342,17 +342,11 @@ export default function ScheduleTableView() {
               <button
                 onClick={handleDeleteSelected}
                 disabled={deleting}
-                className="btn btn-outline"
+                className="btn btn-danger"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
                   padding: '8px 12px',
                   color: 'var(--accent-rose)',
-                  borderColor: 'rgba(239, 68, 68, 0.4)',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
                   fontSize: '0.75rem',
-                  fontWeight: 700,
                 }}
                 title={`Hapus ${selectedRowKeys.length} jadwal terpilih`}
               >
@@ -365,17 +359,11 @@ export default function ScheduleTableView() {
               <button
                 onClick={handleDeleteAll}
                 disabled={deleting}
-                className="btn btn-outline"
+                className="btn btn-danger"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
                   padding: '8px 12px',
                   color: 'var(--accent-rose)',
-                  borderColor: 'rgba(239, 68, 68, 0.4)',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
                   fontSize: '0.75rem',
-                  fontWeight: 700,
                 }}
                 title="Hapus SEMUA jadwal tayang (Clear All)"
               >
