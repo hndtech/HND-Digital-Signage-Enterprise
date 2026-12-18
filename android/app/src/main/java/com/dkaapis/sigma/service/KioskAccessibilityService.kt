@@ -1,11 +1,18 @@
 package com.dkaapis.sigma.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Path
+import android.os.Build
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
+import java.io.ByteArrayOutputStream
+import java.lang.ref.WeakReference
 
 /**
  * Layanan Aksesibilitas Kiosk untuk Google TV / Android TV (Opsional).
@@ -15,13 +22,102 @@ class KioskAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        weakInstance = WeakReference(this)
         if (!PlayerSettingsStorage(this).isKioskModeEnabled()) {
-            Log.i(TAG, "Mode Kiosk nonaktif di pengaturan. Menonaktifkan KioskAccessibilityService.")
-            disableSelf()
+            Log.i(TAG, "Mode Kiosk nonaktif di pengaturan; KioskAccessibilityService tetap siap untuk remote VNC bila diizinkan.")
             return
         }
         Log.i(TAG, "KioskAccessibilityService aktif. Menjaga HNDSigma aktif di Google TV.")
         launchPlayerIfNeeded()
+    }
+
+    override fun onDestroy() {
+        if (weakInstance?.get() === this) weakInstance = null
+        super.onDestroy()
+    }
+
+    fun performTap(normX: Float, normY: Float): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val dm = resources.displayMetrics
+        val px = (normX.coerceIn(0f, 1f) * dm.widthPixels).coerceIn(1f, (dm.widthPixels - 1).toFloat())
+        val py = (normY.coerceIn(0f, 1f) * dm.heightPixels).coerceIn(1f, (dm.heightPixels - 1).toFloat())
+        val path = Path().apply { moveTo(px, py) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun performSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 250L): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val dm = resources.displayMetrics
+        val sx = (x1.coerceIn(0f, 1f) * dm.widthPixels).coerceIn(1f, (dm.widthPixels - 1).toFloat())
+        val sy = (y1.coerceIn(0f, 1f) * dm.heightPixels).coerceIn(1f, (dm.heightPixels - 1).toFloat())
+        val ex = (x2.coerceIn(0f, 1f) * dm.widthPixels).coerceIn(1f, (dm.widthPixels - 1).toFloat())
+        val ey = (y2.coerceIn(0f, 1f) * dm.heightPixels).coerceIn(1f, (dm.heightPixels - 1).toFloat())
+        val path = Path().apply {
+            moveTo(sx, sy)
+            lineTo(ex, ey)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(50L, 1500L)))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun performGlobalNav(key: String): Boolean {
+        return when (key.uppercase()) {
+            "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "RECENTS" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            else -> false
+        }
+    }
+
+    fun captureScreenJpeg(maxWidth: Int, quality: Int, onResult: (ByteArray?, Int, Int) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onResult(null, 0, 0)
+            return
+        }
+        takeScreenshot(
+            Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    var hwBitmap: Bitmap? = null
+                    var swBitmap: Bitmap? = null
+                    var scaled: Bitmap? = null
+                    try {
+                        hwBitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        screenshot.hardwareBuffer.close()
+                        if (hwBitmap == null) {
+                            onResult(null, 0, 0)
+                            return
+                        }
+                        swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        val w = swBitmap.width
+                        val h = swBitmap.height
+                        val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
+                        val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
+                        scaled = if (w > targetW) Bitmap.createScaledBitmap(swBitmap, targetW, targetH, true) else swBitmap
+                        val out = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 85), out)
+                        onResult(out.toByteArray(), scaled.width, scaled.height)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "takeScreenshot encode gagal: ${e.message}")
+                        onResult(null, 0, 0)
+                    } finally {
+                        if (scaled != null && scaled !== swBitmap) scaled.recycle()
+                        swBitmap?.recycle()
+                        hwBitmap?.recycle()
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    onResult(null, 0, 0)
+                }
+            }
+        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -53,6 +149,8 @@ class KioskAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "HNDKioskService"
+        @Volatile
+        var weakInstance: WeakReference<KioskAccessibilityService>? = null
 
         private val STOCK_LAUNCHER_PACKAGES = setOf(
             "com.google.android.apps.tv.launcherx",    // Google TV launcher

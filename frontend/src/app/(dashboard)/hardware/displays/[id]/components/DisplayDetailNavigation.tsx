@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, Monitor, Network, Clock, LayoutDashboard, PlayCircle, Activity, History, Wifi, WifiOff } from 'lucide-react';
+import { ArrowLeft, Monitor, Network, Clock, LayoutDashboard, PlayCircle, Activity, History, Wifi, WifiOff, Gamepad2 } from 'lucide-react';
 import { useDisplayDetail } from '../context/DisplayDetailContext';
 import { formatIndonesianDateTime } from './formatIndonesianDateTime';
 
@@ -11,6 +11,7 @@ const tabs = [
   { path: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
   { path: 'playback', label: 'Pemutaran', icon: PlayCircle },
   { path: 'monitor', label: 'Monitor', icon: Activity },
+  { path: 'vnc', label: 'Remote VNC', icon: Gamepad2 },
   { path: 'history', label: 'Riwayat', icon: History },
 ];
 

@@ -36,6 +36,29 @@ class PlayerStreamManager(
 
     /** Diisi Activity; dipanggil tiap 2 dtk untuk dikirim ke panel realtime CMS. */
     var diagnosticsProvider: (() -> StreamCommon.LiveDiagnostics)? = null
+    /** Diisi Activity; dipakai VncRemoteController untuk PixelCopy / fallback input saat Accessibility nonaktif. */
+    var activeActivityProvider: (() -> android.app.Activity?)? = null
+
+    private val vncController = VncRemoteController(
+        scope = scope,
+        activityProvider = { activeActivityProvider?.invoke() }
+    ) { jpegBytes, width, height ->
+        clientMessageFlow.tryEmit(
+            StreamCommon.StreamClientMessage.newBuilder()
+                .setDeviceId(currentDeviceId)
+                .setDeviceToken(tokenStorage.getDeviceToken().orEmpty())
+                .setTimestamp(System.currentTimeMillis())
+                .setVncFrame(
+                    StreamCommon.VncFrameChunk.newBuilder()
+                        .setTimestampMs(System.currentTimeMillis())
+                        .setWidth(width)
+                        .setHeight(height)
+                        .setJpegData(com.google.protobuf.ByteString.copyFrom(jpegBytes))
+                        .build()
+                )
+                .build()
+        )
+    }
     private val logStreamer = AppLogStreamer(scope) { batch ->
         clientMessageFlow.tryEmit(
             StreamCommon.StreamClientMessage.newBuilder()
@@ -137,6 +160,9 @@ class PlayerStreamManager(
             StreamCommon.ServerCommandType.COMMAND_LOG_STREAM -> {
                 val on = runCatching { JSONObject(msg.payloadJson).optBoolean("enabled", false) }.getOrDefault(false)
                 if (on) logStreamer.enable() else logStreamer.disable()
+            }
+            StreamCommon.ServerCommandType.COMMAND_VNC_CONTROL -> {
+                vncController.handleControl(msg.payloadJson)
             }
             else -> {
                 // Parse payload_json jika ada (e.g. CALL_QUEUE, UNPAIR, RESET_QUEUE, dll)

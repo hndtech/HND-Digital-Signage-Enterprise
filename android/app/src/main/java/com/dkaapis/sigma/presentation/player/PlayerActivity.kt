@@ -283,6 +283,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         )
         val collector = DiagnosticsCollector(this, zoneManager) { sleep.isSleeping }
         streamManager.diagnosticsProvider = collector::snapshot
+        streamManager.activeActivityProvider = { this }
     }
 
     private fun setupViews() {

@@ -1,0 +1,204 @@
+package com.dkaapis.sigma.presentation.player.stream
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.PixelCopy
+import com.dkaapis.sigma.service.KioskAccessibilityService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Pengendali Embedded VNC (Capture layar JPEG + injeksi Tap/Swipe/D-Pad)
+ * lewat kanal DisplayStream tanpa membutuhkan port TCP 5900.
+ */
+class VncRemoteController(
+    private val scope: CoroutineScope,
+    private val activityProvider: () -> Activity?,
+    private val onFrameReady: (jpegBytes: ByteArray, width: Int, height: Int) -> Unit
+) {
+    private var captureJob: Job? = null
+    private val captureInFlight = AtomicBoolean(false)
+    @Volatile private var lastActivityAtMs: Long = 0L
+
+    fun handleControl(payloadJson: String) {
+        val json = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return
+        val action = json.optString("action").lowercase()
+        lastActivityAtMs = System.currentTimeMillis()
+
+        when (action) {
+            "start" -> {
+                val fps = json.optInt("fps", 6).coerceIn(1, 12)
+                val maxWidth = json.optInt("maxWidth", 800).coerceIn(320, 1280)
+                startCapture(fps, maxWidth)
+            }
+            "stop" -> stopCapture()
+            "tap" -> {
+                val x = json.optDouble("x", 0.5).toFloat()
+                val y = json.optDouble("y", 0.5).toFloat()
+                executeTap(x, y)
+            }
+            "swipe" -> {
+                val x1 = json.optDouble("x1", 0.5).toFloat()
+                val y1 = json.optDouble("y1", 0.5).toFloat()
+                val x2 = json.optDouble("x2", 0.5).toFloat()
+                val y2 = json.optDouble("y2", 0.5).toFloat()
+                val dur = json.optLong("durationMs", 250L)
+                executeSwipe(x1, y1, x2, y2, dur)
+            }
+            "key" -> {
+                val key = json.optString("key")
+                executeKey(key)
+            }
+        }
+    }
+
+    private fun startCapture(fps: Int, maxWidth: Int) {
+        captureJob?.cancel()
+        lastActivityAtMs = System.currentTimeMillis()
+        val intervalMs = (1000L / fps).coerceAtLeast(80L)
+
+        captureJob = scope.launch(Dispatchers.Default) {
+            Log.i(TAG, "Memulai sesi capture VNC (${fps} FPS, maxWidth=${maxWidth}px)")
+            while (isActive) {
+                if (System.currentTimeMillis() - lastActivityAtMs > IDLE_TIMEOUT_MS) {
+                    Log.i(TAG, "Sesi VNC idle > 5 menit, menghentikan capture otomatis.")
+                    break
+                }
+                if (captureInFlight.compareAndSet(false, true)) {
+                    captureSingleFrame(maxWidth, 65) { bytes, w, h ->
+                        captureInFlight.set(false)
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            onFrameReady(bytes, w, h)
+                        }
+                    }
+                }
+                delay(intervalMs)
+            }
+        }
+    }
+
+    fun stopCapture() {
+        captureJob?.cancel()
+        captureJob = null
+        captureInFlight.set(false)
+    }
+
+    private fun captureSingleFrame(maxWidth: Int, quality: Int, onDone: (ByteArray?, Int, Int) -> Unit) {
+        val acc = KioskAccessibilityService.weakInstance?.get()
+        if (acc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            acc.captureScreenJpeg(maxWidth, quality, onDone)
+            return
+        }
+
+        val activity = activityProvider()
+        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            onDone(null, 0, 0)
+            return
+        }
+
+        activity.runOnUiThread {
+            val window = activity.window
+            val decor = window?.decorView
+            if (window == null || decor == null || decor.width <= 0 || decor.height <= 0) {
+                onDone(null, 0, 0)
+                return@runOnUiThread
+            }
+            val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            try {
+                PixelCopy.request(window, bitmap, { copyResult ->
+                    if (copyResult == PixelCopy.SUCCESS) {
+                        scope.launch(Dispatchers.Default) {
+                            var scaled: Bitmap? = null
+                            try {
+                                val w = bitmap.width
+                                val h = bitmap.height
+                                val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
+                                val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
+                                scaled = if (w > targetW) Bitmap.createScaledBitmap(bitmap, targetW, targetH, true) else bitmap
+                                val out = ByteArrayOutputStream()
+                                scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 85), out)
+                                onDone(out.toByteArray(), scaled.width, scaled.height)
+                            } finally {
+                                if (scaled != null && scaled !== bitmap) scaled.recycle()
+                                bitmap.recycle()
+                            }
+                        }
+                    } else {
+                        bitmap.recycle()
+                        onDone(null, 0, 0)
+                    }
+                }, Handler(Looper.getMainLooper()))
+            } catch (_: Throwable) {
+                bitmap.recycle()
+                onDone(null, 0, 0)
+            }
+        }
+    }
+
+    private fun executeTap(normX: Float, normY: Float) {
+        val acc = KioskAccessibilityService.weakInstance?.get()
+        if (acc != null && acc.performTap(normX, normY)) return
+
+        val activity = activityProvider() ?: return
+        activity.runOnUiThread {
+            val decor = activity.window?.decorView ?: return@runOnUiThread
+            val px = normX.coerceIn(0f, 1f) * decor.width
+            val py = normY.coerceIn(0f, 1f) * decor.height
+            val downTime = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, px, py, 0)
+            val up = MotionEvent.obtain(downTime, downTime + 40L, MotionEvent.ACTION_UP, px, py, 0)
+            decor.dispatchTouchEvent(down)
+            decor.dispatchTouchEvent(up)
+            down.recycle()
+            up.recycle()
+        }
+    }
+
+    private fun executeSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long) {
+        val acc = KioskAccessibilityService.weakInstance?.get()
+        if (acc != null && acc.performSwipe(x1, y1, x2, y2, durationMs)) return
+    }
+
+    private fun executeKey(key: String) {
+        val acc = KioskAccessibilityService.weakInstance?.get()
+        if (key.uppercase() in setOf("BACK", "HOME", "RECENTS") && acc != null) {
+            if (acc.performGlobalNav(key)) return
+        }
+
+        val keyCode = when (key.uppercase()) {
+            "DPAD_UP" -> KeyEvent.KEYCODE_DPAD_UP
+            "DPAD_DOWN" -> KeyEvent.KEYCODE_DPAD_DOWN
+            "DPAD_LEFT" -> KeyEvent.KEYCODE_DPAD_LEFT
+            "DPAD_RIGHT" -> KeyEvent.KEYCODE_DPAD_RIGHT
+            "DPAD_CENTER" -> KeyEvent.KEYCODE_DPAD_CENTER
+            "BACK" -> KeyEvent.KEYCODE_BACK
+            "HOME" -> KeyEvent.KEYCODE_HOME
+            else -> return
+        }
+
+        val activity = activityProvider() ?: return
+        activity.runOnUiThread {
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+    }
+
+    companion object {
+        private const val TAG = "VncRemoteController"
+        private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
+    }
+}
