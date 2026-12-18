@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useDisplayDetail } from '../context/DisplayDetailContext';
 import { pushDeviceCommand, ServerCommandType } from '@/lib/services/hardware/device.service';
-import { useAuth } from '@/lib/auth/useAuth';
+import { useCan } from '@/lib/permissions';
 
 const COMMAND_VNC_CONTROL = 7 as ServerCommandType;
 
@@ -30,8 +30,7 @@ type VncFrame = {
 
 export default function DisplayVncPage() {
   const { deviceId, isLiveConnected } = useDisplayDetail();
-  const { hasPermission } = useAuth();
-  const canControl = hasPermission('can_manage_distribution');
+  const canControl = useCan(['can_manage_distribution']);
 
   const [sessionActive, setSessionActive] = useState(false);
   const [frame, setFrame] = useState<VncFrame | null>(null);
