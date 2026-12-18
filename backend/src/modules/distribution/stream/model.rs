@@ -9,6 +9,7 @@ pub enum LiveCommandType {
     EmergencyBroadcast,
     ClearCache,
     LogStream,
+    VncControl,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

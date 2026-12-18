@@ -234,6 +234,11 @@ impl StreamServiceTrait for StreamServiceImpl {
                                                         payload: Some(device_diagnostics_event::Payload::Logs(l)),
                                                     });
                                                 }
+                                                crate::grpc::proto::distribution::v1::stream::stream_client_message::Payload::VncFrame(frame) => {
+                                                    manager.diagnostics.publish(dev_id, DeviceDiagnosticsEvent {
+                                                        payload: Some(device_diagnostics_event::Payload::VncFrame(frame)),
+                                                    });
+                                                }
                                                 crate::grpc::proto::distribution::v1::stream::stream_client_message::Payload::CommandAck(ack) => {
                                                     tracing::info!("Received command ACK from device {}: success={}, msg={}", dev_id, ack.success, ack.error_message);
                                                 }
@@ -283,6 +288,7 @@ impl StreamServiceTrait for StreamServiceImpl {
                             LiveCommandType::EmergencyBroadcast => ServerCommandType::CommandEmergencyBroadcast as i32,
                             LiveCommandType::ClearCache => ServerCommandType::CommandClearCache as i32,
                             LiveCommandType::LogStream => ServerCommandType::CommandLogStream as i32,
+                            LiveCommandType::VncControl => ServerCommandType::CommandVncControl as i32,
                         };
 
                         yield StreamServerMessage {
@@ -332,6 +338,7 @@ impl StreamServiceTrait for StreamServiceImpl {
             ServerCommandType::CommandEmergencyBroadcast => LiveCommandType::EmergencyBroadcast,
             ServerCommandType::CommandClearCache => LiveCommandType::ClearCache,
             ServerCommandType::CommandLogStream => LiveCommandType::LogStream,
+            ServerCommandType::CommandVncControl => LiveCommandType::VncControl,
             ServerCommandType::CommandUnspecified if !req.payload_json.is_empty() => LiveCommandType::EmergencyBroadcast,
             _ => LiveCommandType::ReloadManifest,
         };

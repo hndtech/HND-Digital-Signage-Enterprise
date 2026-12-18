@@ -10,6 +10,7 @@ enum ServerCommandType {
   COMMAND_EMERGENCY_BROADCAST = 4;
   COMMAND_CLEAR_CACHE = 5;
   COMMAND_LOG_STREAM = 6; // payload_json: {"enabled":true}
+  COMMAND_VNC_CONTROL = 7; // payload_json: {"action":"start"|"stop"|"tap"|"swipe"|"key", ...}
 }
 
 message StreamServerMessage {
@@ -29,6 +30,7 @@ message StreamClientMessage {
     ScreenshotUpload screenshot = 6;
     LiveDiagnostics diagnostics = 7;
     LogBatch logs = 8;
+    VncFrameChunk vnc_frame = 9;
   }
 }
 
@@ -191,6 +193,13 @@ message LogBatch {
   repeated LogLine lines = 1;
 }
 
+message VncFrameChunk {
+  int64 timestamp_ms = 1;
+  int32 width = 2;
+  int32 height = 3;
+  bytes jpeg_data = 4;
+}
+
 message WatchDeviceDiagnosticsRequest {
   string device_id = 1;
 }
@@ -199,6 +208,7 @@ message DeviceDiagnosticsEvent {
   oneof payload {
     LiveDiagnostics diagnostics = 1;
     LogBatch logs = 2;
+    VncFrameChunk vnc_frame = 3;
   }
 }
 
