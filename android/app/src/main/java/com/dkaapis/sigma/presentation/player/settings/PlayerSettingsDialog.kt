@@ -240,14 +240,21 @@ class PlayerSettingsDialog(
     }
 
     private fun resolveAccessibilitySettingsIntent(): Intent? {
+        val serviceFlatName = "${context.packageName}/${com.dkaapis.sigma.service.KioskAccessibilityService::class.java.name}"
         val accessibilityIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra(":settings:fragment_args_key", serviceFlatName)
         }
-        return if (isIntentSupported(accessibilityIntent)) {
-            accessibilityIntent
-        } else {
-            resolveMainSettingsFallback()
+        if (isIntentSupported(accessibilityIntent)) return accessibilityIntent
+
+        val tvAccessibility = Intent().apply {
+            setClassName("com.android.tv.settings", "com.android.tv.settings.system.AccessibilityActivity")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra(":settings:fragment_args_key", serviceFlatName)
         }
+        if (isIntentSupported(tvAccessibility)) return tvAccessibility
+
+        return resolveMainSettingsFallback()
     }
 
     private fun resolveMainSettingsFallback(): Intent? {
