@@ -36,7 +36,8 @@ class BootReceiver : BroadcastReceiver() {
             Log.d(TAG, "Autostart ($action) dilewati karena Mode Kiosk nonaktif.")
             return
         }
-        val canDrawOverlays = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+        val canDrawOverlays = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
         Log.i(TAG, "Menerima broadcast autostart ($action). Overlay=$canDrawOverlays. Menyiapkan peluncuran HNDSigma Player...")
 
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_USER_UNLOCKED) {
