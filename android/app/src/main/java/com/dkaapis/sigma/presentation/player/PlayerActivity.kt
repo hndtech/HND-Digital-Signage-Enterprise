@@ -616,10 +616,22 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
                 .setTitle("Izinkan pemasangan aplikasi")
                 .setMessage("Android perlu mengizinkan HNDSigma memasang pembaruan dari server.")
                 .setPositiveButton("Buka pengaturan") { _, _ ->
-                    startActivity(
-                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-                            .setData(Uri.parse("package:$packageName"))
-                    )
+                    val unknownSources = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(Uri.parse("package:$packageName"))
+                    val pkg = runCatching {
+                        unknownSources.resolveActivityInfo(packageManager, 0)?.packageName.orEmpty().lowercase()
+                    }.getOrDefault("")
+                    val target = if (pkg.isNotBlank() && !pkg.contains("frameworkpackagestubs") && !pkg.contains(".stub")) {
+                        unknownSources
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "Buka: Apps → Security & restrictions → Unknown sources → HNDSigma",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        Intent(Settings.ACTION_SETTINGS)
+                    }
+                    runCatching { startActivity(target) }
                 }
             if (!update.isForceUpdate) {
                 dialog.setNegativeButton("Nanti") { _, _ ->

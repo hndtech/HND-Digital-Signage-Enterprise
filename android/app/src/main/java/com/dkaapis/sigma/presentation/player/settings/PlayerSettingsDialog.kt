@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.dkaapis.sigma.R
@@ -166,7 +167,9 @@ class PlayerSettingsDialog(
         dialog.findViewById<Button>(R.id.btnSetDefaultLauncher)?.apply {
             visibility = if (!isDefaultHome && homeIntent != null) View.VISIBLE else View.GONE
             setOnClickListener {
-                homeIntent?.let { launchSettingsSafely(it) }
+                homeIntent?.let {
+                    launchSettingsSafely(it, "Buka: Apps → Default apps → Home app → HNDSigma")
+                }
             }
         }
 
@@ -174,17 +177,19 @@ class PlayerSettingsDialog(
         dialog.findViewById<Button>(R.id.btnGrantOverlayPermission)?.apply {
             visibility = if (!hasOverlay && overlayIntent != null) View.VISIBLE else View.GONE
             setOnClickListener {
-                overlayIntent?.let { launchSettingsSafely(it) }
+                overlayIntent?.let {
+                    launchSettingsSafely(it, "Buka: Apps → Special app access → Display over other apps → HNDSigma")
+                }
             }
         }
 
-        val accessibilityIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val accessibilityIntent = resolveAccessibilitySettingsIntent()
         dialog.findViewById<Button>(R.id.btnOpenAccessibilitySettings)?.apply {
-            visibility = if (isIntentResolvable(accessibilityIntent)) View.VISIBLE else View.GONE
+            visibility = if (accessibilityIntent != null) View.VISIBLE else View.GONE
             setOnClickListener {
-                launchSettingsSafely(accessibilityIntent)
+                accessibilityIntent?.let {
+                    launchSettingsSafely(it, "Buka: System / Device Preferences → Accessibility → HNDSigma")
+                }
             }
         }
     }
@@ -209,15 +214,9 @@ class PlayerSettingsDialog(
         val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        if (isIntentResolvable(homeSettings)) return homeSettings
+        if (isIntentSupported(homeSettings)) return homeSettings
 
-        val homeTarget = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        if (isIntentResolvable(homeTarget)) {
-            return Intent.createChooser(homeTarget, "Pilih Launcher Default").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
-        return null
+        return resolveMainSettingsFallback()
     }
 
     private fun resolveOverlaySettingsIntent(): Intent? {
@@ -228,7 +227,7 @@ class PlayerSettingsDialog(
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            if (isIntentResolvable(overlayIntent)) return overlayIntent
+            if (isIntentSupported(overlayIntent)) return overlayIntent
         }
 
         val appDetails = Intent(
@@ -237,14 +236,44 @@ class PlayerSettingsDialog(
         ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return if (isIntentResolvable(appDetails)) appDetails else null
+        return if (isIntentSupported(appDetails)) appDetails else resolveMainSettingsFallback()
     }
 
-    private fun isIntentResolvable(intent: Intent): Boolean =
-        runCatching { intent.resolveActivity(context.packageManager) != null }.getOrDefault(false)
+    private fun resolveAccessibilitySettingsIntent(): Intent? {
+        val accessibilityIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (isIntentSupported(accessibilityIntent)) {
+            accessibilityIntent
+        } else {
+            resolveMainSettingsFallback()
+        }
+    }
 
-    private fun launchSettingsSafely(intent: Intent) {
-        runCatching { context.startActivity(intent) }
+    private fun resolveMainSettingsFallback(): Intent? {
+        val mainSettings = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (isIntentSupported(mainSettings)) mainSettings else null
+    }
+
+    private fun isIntentSupported(intent: Intent): Boolean =
+        runCatching {
+            val info = intent.resolveActivityInfo(context.packageManager, 0) ?: return false
+            val pkg = info.packageName.orEmpty().lowercase()
+            !pkg.contains("frameworkpackagestubs") && !pkg.contains(".stub")
+        }.getOrDefault(false)
+
+    private fun launchSettingsSafely(intent: Intent, fallbackHint: String? = null) {
+        val opened = runCatching {
+            context.startActivity(intent)
+            if (intent.action == Settings.ACTION_SETTINGS && !fallbackHint.isNullOrBlank()) {
+                Toast.makeText(context, fallbackHint, Toast.LENGTH_LONG).show()
+            }
+        }.isSuccess
+        if (!opened && !fallbackHint.isNullOrBlank()) {
+            Toast.makeText(context, fallbackHint, Toast.LENGTH_LONG).show()
+        }
     }
 
     fun updateAvailableAppUpdate(update: AppUpdate?) {
