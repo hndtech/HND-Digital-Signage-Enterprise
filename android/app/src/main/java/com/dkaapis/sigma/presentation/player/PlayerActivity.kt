@@ -917,14 +917,6 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        // Saat tombol HOME ditekan di remote TV (dan Mode Kiosk OFF), tutup aplikasi sepenuhnya termasuk suara
-        if (!playerSettingsStorage.isKioskModeEnabled()) {
-            exitApplicationCompletely()
-        }
-    }
-
     override fun onStop() {
         super.onStop()
         // Pastikan suara video & TTS langsung berhenti saat Activity tidak lagi di layar depan

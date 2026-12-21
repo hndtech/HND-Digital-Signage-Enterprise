@@ -78,6 +78,11 @@ class PlayerZoneManager {
             val primaryBlock = widgetBlock ?: zone.blocks.firstOrNull()
             val blockRotation = (((primaryBlock?.rotation ?: 0) % 360) + 360) % 360
             val hasBlockRotation = blockRotation != 0
+            val isFullscreenZone = zone.x == 0 &&
+                zone.y == 0 &&
+                zone.width == manifest.canvasWidth &&
+                zone.height == manifest.canvasHeight &&
+                zone.borderRadius <= 0
             if (widgetBlock != null) {
                 val widgetView = widgetFactory.createWidgetView(
                     activity = activity,
@@ -94,7 +99,7 @@ class PlayerZoneManager {
                     onQueueCreated = payload.onQueueReady,
                     onDuckingChanged = payload.onDuckingChanged,
                     onQueueTapNext = payload.onQueueTapNext,
-                    useTextureViewForLiveStream = isRotated || hasBlockRotation
+                    useTextureViewForLiveStream = !isFullscreenZone || isRotated || hasBlockRotation
                 )
                 widgetView?.let {
                     attachRotatedView(zoneView, it, blockRotation)
@@ -122,11 +127,6 @@ class PlayerZoneManager {
                     videoRenderersByZone[zone.id] = renderer
                     // Use TextureView whenever a video zone is cropped/inset/rounded or shares canvas with other zones
                     // so ZoneContainerView clipping prevents RESIZE_MODE_ZOOM overflow from covering neighboring zones.
-                    val isFullscreenZone = zone.x == 0 &&
-                        zone.y == 0 &&
-                        zone.width == manifest.canvasWidth &&
-                        zone.height == manifest.canvasHeight &&
-                        zone.borderRadius <= 0
                     val useTextureView = !isFullscreenZone || isRotated || hasBlockRotation
                     val view = renderer.createPlaylistView(
                         parent = zoneView,

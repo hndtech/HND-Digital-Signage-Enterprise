@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import java.util.Locale
 
 /**
  * Pembungkus engine lokal Android TextToSpeech.
@@ -41,15 +42,17 @@ class LocalTtsEngine(
                         it.locale.country.equals("ID", ignoreCase = true)
                     } ?: indonesianVoices.firstOrNull()
 
-                    if (chosenVoice == null) {
-                        isReady = false
-                        Log.w(TAG, "Voice Bahasa Indonesia tidak tersedia; pasang data voice Indonesia di engine TTS perangkat")
-                        return@runCatching
+                    if (chosenVoice != null) {
+                        isReady = tts.setVoice(chosenVoice) >= TextToSpeech.LANG_AVAILABLE
+                    } else {
+                        val langResult = tts.setLanguage(Locale("id", "ID"))
+                        isReady = langResult >= TextToSpeech.LANG_AVAILABLE ||
+                            (tts.defaultVoice != null && tts.setVoice(tts.defaultVoice) >= TextToSpeech.LANG_AVAILABLE)
+                        Log.w(TAG, "Voice Bahasa Indonesia tidak ditemukan; fallback langResult=$langResult isReady=$isReady")
                     }
-
-                    isReady = tts.setVoice(chosenVoice) >= TextToSpeech.LANG_AVAILABLE
                     if (!isReady) {
-                        Log.w(TAG, "Engine TTS gagal mengaktifkan voice Bahasa Indonesia offline: ${chosenVoice.name}")
+                        Log.w(TAG, "Engine TTS tidak siap pada perangkat ini")
+                        return@runCatching
                     }
                     tts.apply {
                         setSpeechRate(1.15f)
@@ -64,20 +67,20 @@ class LocalTtsEngine(
                             }
 
                             override fun onError(utteranceId: String?, errorCode: Int) {
-                                Log.e(TAG, "TTS gagal memutar utterance: error=$errorCode, voice=${chosenVoice.name}")
+                                Log.e(TAG, "TTS gagal memutar utterance: error=$errorCode, voice=${chosenVoice?.name}")
                                 onSpeechError(utteranceId)
                             }
 
                             override fun onError(utteranceId: String?) {
-                                Log.e(TAG, "TTS gagal memutar utterance, voice=${chosenVoice.name}")
+                                Log.e(TAG, "TTS gagal memutar utterance, voice=${chosenVoice?.name}")
                                 onSpeechError(utteranceId)
                             }
                         })
                     }
                     Log.i(
                         TAG,
-                        "Android TextToSpeech engine siap: isReady=$isReady, voice=${chosenVoice.name}, " +
-                            "networkRequired=${chosenVoice.isNetworkConnectionRequired}"
+                        "Android TextToSpeech engine siap: isReady=$isReady, voice=${chosenVoice?.name}, " +
+                            "networkRequired=${chosenVoice?.isNetworkConnectionRequired}"
                     )
                 }.onFailure { t ->
                     isReady = false

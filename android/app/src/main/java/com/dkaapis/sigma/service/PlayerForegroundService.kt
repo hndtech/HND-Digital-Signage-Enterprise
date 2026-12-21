@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.dkaapis.sigma.DkaSignageApp
 import com.dkaapis.sigma.data.grpc.GrpcChannelFactory
 import com.dkaapis.sigma.data.local.ManifestStorage
@@ -58,7 +59,12 @@ class PlayerForegroundService : Service() {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
-            registerReceiver(screenWakeReceiver, filter)
+            ContextCompat.registerReceiver(
+                this,
+                screenWakeReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         }.onFailure {
             Log.w(TAG, "Gagal mendaftarkan screenWakeReceiver: ${it.message}")
         }
@@ -86,11 +92,11 @@ class PlayerForegroundService : Service() {
                 .setOngoing(true)
                 .build()
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 try {
-                    startForeground(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    startForeground(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
                 } catch (e: Throwable) {
-                    Log.w(TAG, "Fallback startForeground tanpa type dataSync: ${e.message}")
+                    Log.w(TAG, "Fallback startForeground tanpa type specialUse: ${e.message}")
                     startForeground(101, notification)
                 }
             } else {
@@ -116,6 +122,23 @@ class PlayerForegroundService : Service() {
             val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             am?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 500L, pi)
         }
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "ForegroundService onTimeout (type=$fgsType); menjadwalkan restart aman...")
+        runCatching {
+            val restartIntent = Intent(applicationContext, PlayerForegroundService::class.java)
+            val piFlags = PendingIntent.FLAG_ONE_SHOT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(applicationContext, 4103, restartIntent, piFlags)
+            } else {
+                PendingIntent.getService(applicationContext, 4103, restartIntent, piFlags)
+            }
+            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            am?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 2000L, pi)
+        }
+        stopSelf()
     }
 
     override fun onDestroy() {

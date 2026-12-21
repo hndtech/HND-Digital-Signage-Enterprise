@@ -48,7 +48,7 @@ class DeviceRepositoryImpl(
             screenWidth = if (isLandscape) maxOf(rawW, rawH) else minOf(rawW, rawH),
             screenHeight = if (isLandscape) minOf(rawW, rawH) else maxOf(rawW, rawH),
             isLandscape = isLandscape,
-            appVersion = "1.0.0",
+            appVersion = com.dkaapis.sigma.BuildConfig.VERSION_NAME,
             androidVersion = Build.VERSION.RELEASE.orEmpty(),
             isPaired = tokenStorage.isPaired(),
             deviceToken = tokenStorage.getDeviceToken().orEmpty()

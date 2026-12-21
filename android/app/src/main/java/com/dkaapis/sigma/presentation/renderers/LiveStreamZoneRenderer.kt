@@ -129,6 +129,7 @@ class LiveStreamZoneRenderer(
             if (resolvedPosterUrl.isNotBlank()) {
                 load(resolvedPosterUrl) {
                     crossfade(300)
+                    if (DeviceCapabilityHelper.isLowSpecDevice(context)) allowRgb565(true)
                 }
             }
         }
@@ -307,7 +308,16 @@ class LiveStreamZoneRenderer(
                                     useRtpTcp = true
                                     Log.i(TAG, "UDP playback failed; retrying over RTSP/TCP for stream=${payload.streamId}")
                                 } else if (isAdaptiveServerStream) {
-                                    currentQualityProfile.lowerQuality()?.let(::selectQualityProfile)
+                                    val lowered = currentQualityProfile.lowerQuality()
+                                    if (lowered != null) {
+                                        selectQualityProfile(lowered)
+                                    } else if (activePlaybackUrl.startsWith("rtsp://")) {
+                                        val hlsUrl = resolveUrl("/streams/${payload.streamId}/live.m3u8")
+                                        if (hlsUrl.isNotBlank()) {
+                                            activePlaybackUrl = hlsUrl
+                                            Log.i(TAG, "RTSP/TCP failed; falling back to HLS for stream=${payload.streamId}")
+                                        }
+                                    }
                                 } else if (activePlaybackUrl.contains("/live/") && !activePlaybackUrl.contains("/hd/live/")) {
                                     activePlaybackUrl = activePlaybackUrl.replace("/live/", "/hd/live/")
                                 } else if (activePlaybackUrl.contains("/hd/live/")) {
@@ -366,6 +376,7 @@ class LiveStreamZoneRenderer(
                         // Re-create RtspMediaSource with clean socket state
                         exoPlayer?.setMediaSource(createRtspMediaSource(mediaItem))
                     } else {
+                        exoPlayer?.setMediaItem(mediaItem)
                         exoPlayer?.seekToDefaultPosition()
                     }
                     exoPlayer?.prepare()

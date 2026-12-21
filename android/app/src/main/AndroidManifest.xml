@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.QUICKBOOT_POWERON" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -89,16 +89,21 @@
             android:process=":restart"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Foreground stream connection daemon -->
+        <!-- Foreground stream connection daemon (tetap hidup walau UI ditutup) -->
         <service
             android:name="com.dkaapis.sigma.service.PlayerForegroundService"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="persistent_digital_signage_remote_control" />
+        </service>
 
-        <!-- ══ Watchdog Service (Anti-Freeze & KeepAlive) ══ -->
+        <!-- ══ Watchdog Service (Anti-Freeze & KeepAlive, proses terisolasi) ══ -->
         <service
             android:name="com.dkaapis.sigma.service.WatchdogService"
+            android:process=":watchdog"
             android:exported="false" />
 
         <!-- ══ Accessibility Service untuk Kiosk Google TV & Remote VNC Global (Capture + Gesture) ══ -->

@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import coil.load
+import com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper
 import java.io.File
 
 class ImageZoneRenderer(
@@ -19,6 +20,7 @@ class ImageZoneRenderer(
             scaleType = ImageView.ScaleType.CENTER_CROP
             load(imageFile) {
                 crossfade(300)
+                if (DeviceCapabilityHelper.isLowSpecDevice(context)) allowRgb565(true)
             }
         }
     }

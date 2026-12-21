@@ -56,14 +56,7 @@ class WatchdogService : Service() {
         if (elapsed > HEARTBEAT_TIMEOUT_MS) {
             Log.e(TAG, "ANR / Freeze terdeteksi pada proses utama saat tayang (PID: $mainPlayerPid, idle: ${elapsed}ms)! Me-restart secara otomatis...")
 
-            // 1. Matikan paksa proses yang hang/freeze
-            try {
-                Process.killProcess(mainPlayerPid)
-            } catch (e: Exception) {
-                Log.e(TAG, "Gagal killProcess: ${e.message}")
-            }
-
-            // 2. Jadwalkan kebangkitan kembali PlayerActivity via AlarmManager dalam 1.000 ms
+            // 1. Jadwalkan kebangkitan kembali PlayerActivity via AlarmManager SEBELUM mematikan proses
             val restartIntent = Intent(applicationContext, PlayerActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
@@ -73,9 +66,9 @@ class WatchdogService : Service() {
                 restartIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             try {
-                alarmManager.set(
+                alarmManager?.set(
                     AlarmManager.RTC_WAKEUP,
                     System.currentTimeMillis() + 1000,
                     pendingIntent
@@ -84,10 +77,19 @@ class WatchdogService : Service() {
                 Log.w(TAG, "Gagal set alarm: ${e.message}")
             }
 
-            // Reset timestamp agar tidak loop kill
+            // 2. Matikan paksa proses utama yang hang/freeze
+            val targetPid = mainPlayerPid
             lastHeartbeatTimestamp = System.currentTimeMillis()
             mainPlayerPid = -1
             isPlaybackActive = false
+
+            try {
+                if (targetPid > 0 && targetPid != Process.myPid()) {
+                    Process.killProcess(targetPid)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Gagal killProcess: ${e.message}")
+            }
         }
     }
 

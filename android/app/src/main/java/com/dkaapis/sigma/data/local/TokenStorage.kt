@@ -10,7 +10,10 @@ class TokenStorage(private val context: Context) {
 
     private var fallbackPrefs: SharedPreferences? = null
 
-    private val prefs: SharedPreferences by lazy {
+    @Volatile
+    private var usePlainFallback = false
+
+    private val encryptedPrefs: SharedPreferences by lazy {
         try {
             val masterKey = MasterKey.Builder(context)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -26,8 +29,18 @@ class TokenStorage(private val context: Context) {
         } catch (t: Throwable) {
             // Commercial Android displays (e.g. MaxHub, Seewo) often lack full hardware KeyStore or throw NoClassDefFoundError / AssertionError
             Log.w(TAG, "KeyStore/EncryptedSharedPreferences tidak didukung, menggunakan Plain SharedPreferences: ${t.message}")
+            usePlainFallback = true
             getPlainPrefs()
         }
+    }
+
+    private fun activePrefs(): SharedPreferences =
+        if (usePlainFallback) getPlainPrefs() else encryptedPrefs
+
+    private fun switchToPlainPrefs(reason: Throwable): SharedPreferences {
+        usePlainFallback = true
+        Log.w(TAG, "Mengalihkan TokenStorage ke plain prefs karena error Keystore: ${reason.message}")
+        return getPlainPrefs()
     }
 
     private fun getPlainPrefs(): SharedPreferences {
@@ -39,14 +52,13 @@ class TokenStorage(private val context: Context) {
 
     fun saveCredentials(deviceId: String, deviceToken: String) {
         try {
-            prefs.edit()
+            activePrefs().edit()
                 .putString(KEY_DEVICE_ID, deviceId)
                 .putString(KEY_DEVICE_TOKEN, deviceToken)
                 .apply()
         } catch (t: Throwable) {
-            Log.e(TAG, "Gagal simpan ke secure prefs, menyimpan ke plain prefs: ${t.message}")
             try {
-                getPlainPrefs().edit()
+                switchToPlainPrefs(t).edit()
                     .putString(KEY_DEVICE_ID, deviceId)
                     .putString(KEY_DEVICE_TOKEN, deviceToken)
                     .apply()
@@ -58,12 +70,12 @@ class TokenStorage(private val context: Context) {
 
     fun saveDeviceId(deviceId: String) {
         try {
-            prefs.edit()
+            activePrefs().edit()
                 .putString(KEY_DEVICE_ID, deviceId)
                 .apply()
         } catch (t: Throwable) {
             try {
-                getPlainPrefs().edit()
+                switchToPlainPrefs(t).edit()
                     .putString(KEY_DEVICE_ID, deviceId)
                     .apply()
             } catch (inner: Throwable) {
@@ -74,10 +86,10 @@ class TokenStorage(private val context: Context) {
 
     fun getDeviceId(): String? {
         return try {
-            prefs.getString(KEY_DEVICE_ID, null)
+            activePrefs().getString(KEY_DEVICE_ID, null)
         } catch (t: Throwable) {
             try {
-                getPlainPrefs().getString(KEY_DEVICE_ID, null)
+                switchToPlainPrefs(t).getString(KEY_DEVICE_ID, null)
             } catch (_: Throwable) {
                 null
             }
@@ -86,10 +98,10 @@ class TokenStorage(private val context: Context) {
 
     fun getDeviceToken(): String? {
         return try {
-            prefs.getString(KEY_DEVICE_TOKEN, null)
+            activePrefs().getString(KEY_DEVICE_TOKEN, null)
         } catch (t: Throwable) {
             try {
-                getPlainPrefs().getString(KEY_DEVICE_TOKEN, null)
+                switchToPlainPrefs(t).getString(KEY_DEVICE_TOKEN, null)
             } catch (_: Throwable) {
                 null
             }
@@ -98,7 +110,7 @@ class TokenStorage(private val context: Context) {
 
     fun clear() {
         try {
-            prefs.edit().clear().apply()
+            activePrefs().edit().clear().apply()
         } catch (t: Throwable) {
             Log.w(TAG, "Gagal clear secure prefs: ${t.message}")
         }
@@ -109,9 +121,9 @@ class TokenStorage(private val context: Context) {
 
     fun getOrCreateHardwareFingerprint(context: Context): String {
         val existing = try {
-            prefs.getString(KEY_HARDWARE_FINGERPRINT, null)
-        } catch (_: Throwable) {
-            try { getPlainPrefs().getString(KEY_HARDWARE_FINGERPRINT, null) } catch (_: Throwable) { null }
+            activePrefs().getString(KEY_HARDWARE_FINGERPRINT, null)
+        } catch (t: Throwable) {
+            try { switchToPlainPrefs(t).getString(KEY_HARDWARE_FINGERPRINT, null) } catch (_: Throwable) { null }
         }
 
         if (!existing.isNullOrBlank()) {
@@ -137,10 +149,10 @@ class TokenStorage(private val context: Context) {
         val fingerprint = "HND-${cleanBoard}-${rawId}".take(64).uppercase()
 
         try {
-            prefs.edit().putString(KEY_HARDWARE_FINGERPRINT, fingerprint).apply()
-        } catch (_: Throwable) {
+            activePrefs().edit().putString(KEY_HARDWARE_FINGERPRINT, fingerprint).apply()
+        } catch (t: Throwable) {
             try {
-                getPlainPrefs().edit().putString(KEY_HARDWARE_FINGERPRINT, fingerprint).apply()
+                switchToPlainPrefs(t).edit().putString(KEY_HARDWARE_FINGERPRINT, fingerprint).apply()
             } catch (_: Throwable) {}
         }
 

@@ -54,9 +54,9 @@ class PackageReplacedReceiver : BroadcastReceiver() {
             val triggerAt = System.currentTimeMillis() + 1500L
             if (alarmManager != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 } else {
-                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 }
             }
         }.onFailure { err ->
