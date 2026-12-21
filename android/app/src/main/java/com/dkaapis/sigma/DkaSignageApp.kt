@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.presentation.crash.CrashReportActivity
 import java.io.File
 import java.util.Date
@@ -20,6 +21,7 @@ class DkaSignageApp : Application() {
         }
         instance = this
         setupCrashHandler()
+        PlayerSettingsStorage(this).applyKioskComponentsState()
         Log.i(TAG, "HNDSigma Signage Player Initialized (PID: ${android.os.Process.myPid()})")
         createNotificationChannel()
     }

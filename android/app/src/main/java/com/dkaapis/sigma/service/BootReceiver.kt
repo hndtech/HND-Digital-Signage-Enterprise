@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.UserManager
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.dkaapis.sigma.data.local.PlayerSettingsStorage
@@ -35,9 +36,10 @@ class BootReceiver : BroadcastReceiver() {
             Log.d(TAG, "Autostart ($action) dilewati karena Mode Kiosk nonaktif.")
             return
         }
-        Log.i(TAG, "Menerima broadcast autostart perangkat: $action. Menyiapkan peluncuran HNDSigma Player...")
+        val canDrawOverlays = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+        Log.i(TAG, "Menerima broadcast autostart ($action). Overlay=$canDrawOverlays. Menyiapkan peluncuran HNDSigma Player...")
 
-        if (action == Intent.ACTION_BOOT_COMPLETED) {
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_USER_UNLOCKED) {
             runCatching {
                 ContextCompat.startForegroundService(
                     context.applicationContext,
@@ -86,6 +88,7 @@ class BootReceiver : BroadcastReceiver() {
         private val ALLOWED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
+            Intent.ACTION_USER_UNLOCKED,
             Intent.ACTION_MY_PACKAGE_REPLACED
         )
     }

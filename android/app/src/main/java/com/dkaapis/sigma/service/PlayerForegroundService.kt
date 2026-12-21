@@ -5,8 +5,10 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -16,6 +18,7 @@ import com.dkaapis.sigma.DkaSignageApp
 import com.dkaapis.sigma.data.grpc.GrpcChannelFactory
 import com.dkaapis.sigma.data.local.ManifestStorage
 import com.dkaapis.sigma.data.local.MediaDiskCache
+import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.data.local.TokenStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
 import com.dkaapis.sigma.presentation.player.stream.OnDeviceEventListener
@@ -33,11 +36,32 @@ import java.lang.ref.WeakReference
 
 class PlayerForegroundService : Service() {
 
+    private val screenWakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action ?: return
+            if (action != Intent.ACTION_SCREEN_ON && action != Intent.ACTION_USER_PRESENT) return
+            if (!PlayerSettingsStorage(applicationContext).isKioskModeEnabled()) return
+            if (activeActivityRef?.get() == null) {
+                Log.i(TAG, "Layar TV menyala ($action) dengan Mode Kiosk aktif; meluncurkan PlayerActivity...")
+                launchPlayerFromBackground(applicationContext)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "PlayerForegroundService dimulai (persistent remote & VNC)")
         startForegroundNotificationSafe()
         ensureStreamManager(applicationContext)
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            registerReceiver(screenWakeReceiver, filter)
+        }.onFailure {
+            Log.w(TAG, "Gagal mendaftarkan screenWakeReceiver: ${it.message}")
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,6 +120,7 @@ class PlayerForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching { unregisterReceiver(screenWakeReceiver) }
         sharedStreamManager?.stopStream()
         sharedStreamManager = null
         sharedScope?.cancel()
@@ -276,6 +301,10 @@ class PlayerForegroundService : Service() {
         }
 
         private fun launchPlayerFromBackground(context: Context) {
+            KioskAccessibilityService.weakInstance?.get()?.let { acc ->
+                acc.launchPlayerIfNeeded()
+                return
+            }
             val intent = Intent(context, PlayerActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
