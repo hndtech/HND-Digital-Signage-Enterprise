@@ -9,3 +9,6 @@ release
 .externalNativeBuild
 .cxx
 local.properties
+.kotlin/
+kotlin-compiler*
+*.salive
