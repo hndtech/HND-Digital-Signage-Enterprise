@@ -2,6 +2,8 @@ package com.dkaapis.sigma.presentation.player.stream
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -32,7 +34,10 @@ class VncRemoteController(
 ) {
     private var captureJob: Job? = null
     private val captureInFlight = AtomicBoolean(false)
+    @Volatile private var captureStartedAtMs: Long = 0L
     @Volatile private var lastActivityAtMs: Long = 0L
+    @Volatile private var consecutiveBlackFrames: Int = 0
+    @Volatile private var hasDeliveredNonBlackFrame: Boolean = false
 
     fun handleControl(payloadJson: String) {
         val json = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return
@@ -69,20 +74,37 @@ class VncRemoteController(
 
     private fun startCapture(fps: Int, maxWidth: Int, quality: Int) {
         captureJob?.cancel()
+        captureInFlight.set(false)
+        consecutiveBlackFrames = 0
+        hasDeliveredNonBlackFrame = false
         lastActivityAtMs = System.currentTimeMillis()
-        val intervalMs = (1000L / fps).coerceAtLeast(33L)
+        val useAccessibility = KioskAccessibilityService.weakInstance?.get() != null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val baseIntervalMs = (1000L / fps).coerceAtLeast(33L)
+        // Android 11–13 membatasi takeScreenshot ~1–2 FPS; tahan interval agar tidak memicu error beruntun
+        val intervalMs = if (useAccessibility && Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
+            maxOf(baseIntervalMs, 550L)
+        } else {
+            baseIntervalMs
+        }
 
         captureJob = scope.launch(Dispatchers.Default) {
-            Log.i(TAG, "Memulai sesi capture VNC (${fps} FPS, maxWidth=${maxWidth}px, quality=${quality}%)")
+            Log.i(TAG, "Memulai sesi capture VNC (${fps} FPS, interval=${intervalMs}ms, maxWidth=${maxWidth}px, quality=${quality}%)")
             while (isActive) {
-                if (System.currentTimeMillis() - lastActivityAtMs > IDLE_TIMEOUT_MS) {
+                val now = System.currentTimeMillis()
+                if (now - lastActivityAtMs > IDLE_TIMEOUT_MS) {
                     Log.i(TAG, "Sesi VNC idle > 5 menit, menghentikan capture otomatis.")
                     break
                 }
+                if (captureInFlight.get() && now - captureStartedAtMs > CAPTURE_WATCHDOG_MS) {
+                    Log.w(TAG, "VNC capture callback timeout > ${CAPTURE_WATCHDOG_MS}ms; mereset captureInFlight.")
+                    captureInFlight.set(false)
+                }
                 if (captureInFlight.compareAndSet(false, true)) {
+                    captureStartedAtMs = now
                     captureSingleFrame(maxWidth, quality) { bytes, w, h ->
                         captureInFlight.set(false)
-                        if (bytes != null && bytes.isNotEmpty()) {
+                        if (bytes != null && bytes.isNotEmpty() && shouldDeliverFrame(bytes)) {
                             onFrameReady(bytes, w, h)
                         }
                     }
@@ -96,15 +118,27 @@ class VncRemoteController(
         captureJob?.cancel()
         captureJob = null
         captureInFlight.set(false)
+        consecutiveBlackFrames = 0
+        hasDeliveredNonBlackFrame = false
     }
 
     private fun captureSingleFrame(maxWidth: Int, quality: Int, onDone: (ByteArray?, Int, Int) -> Unit) {
         val acc = KioskAccessibilityService.weakInstance?.get()
         if (acc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            acc.captureScreenJpeg(maxWidth, quality, onDone)
+            acc.captureScreenJpeg(maxWidth, quality) { bytes, w, h ->
+                if (bytes != null && bytes.isNotEmpty()) {
+                    onDone(bytes, w, h)
+                } else {
+                    captureViaPixelCopy(maxWidth, quality, onDone)
+                }
+            }
             return
         }
 
+        captureViaPixelCopy(maxWidth, quality, onDone)
+    }
+
+    private fun captureViaPixelCopy(maxWidth: Int, quality: Int, onDone: (ByteArray?, Int, Int) -> Unit) {
         val activity = activityProvider()
         if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             onDone(null, 0, 0)
@@ -145,6 +179,48 @@ class VncRemoteController(
                 bitmap.recycle()
                 onDone(null, 0, 0)
             }
+        }
+    }
+
+    private fun shouldDeliverFrame(jpegBytes: ByteArray): Boolean {
+        if (!hasDeliveredNonBlackFrame) {
+            if (!isSolidBlackJpeg(jpegBytes)) {
+                hasDeliveredNonBlackFrame = true
+                consecutiveBlackFrames = 0
+            }
+            return true
+        }
+        if (isSolidBlackJpeg(jpegBytes)) {
+            consecutiveBlackFrames++
+            // Tahan maksimal 3 frame hitam berturut-turut agar flicker/overlay sesaat tidak menimpa UI valid
+            if (consecutiveBlackFrames <= MAX_TRANSIENT_BLACK_FRAMES) {
+                return false
+            }
+        } else {
+            consecutiveBlackFrames = 0
+        }
+        return true
+    }
+
+    private fun isSolidBlackJpeg(jpegBytes: ByteArray): Boolean {
+        // JPEG solid-black biasanya berukuran sangat kecil; decode downsample cepat untuk verifikasi 16 titik
+        val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
+        val bmp = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts) ?: return false
+        return try {
+            val w = bmp.width
+            val h = bmp.height
+            if (w <= 0 || h <= 0) return false
+            for (gx in 1..4) {
+                for (gy in 1..4) {
+                    val pixel = bmp.getPixel((w * gx) / 5, (h * gy) / 5)
+                    if (Color.red(pixel) > 6 || Color.green(pixel) > 6 || Color.blue(pixel) > 6) {
+                        return false
+                    }
+                }
+            }
+            true
+        } finally {
+            bmp.recycle()
         }
     }
 
@@ -224,5 +300,7 @@ class VncRemoteController(
     companion object {
         private const val TAG = "VncRemoteController"
         private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val CAPTURE_WATCHDOG_MS = 2_500L
+        private const val MAX_TRANSIENT_BLACK_FRAMES = 3
     }
 }

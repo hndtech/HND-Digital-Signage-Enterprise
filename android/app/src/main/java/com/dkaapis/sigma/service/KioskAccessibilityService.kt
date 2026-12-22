@@ -13,12 +13,15 @@ import com.dkaapis.sigma.data.local.PlayerSettingsStorage
 import com.dkaapis.sigma.presentation.player.PlayerActivity
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
 
 /**
  * Layanan Aksesibilitas Kiosk untuk Google TV / Android TV (Opsional).
  * Hanya berjalan apabila mode Kiosk diaktifkan oleh pengguna di Pengaturan Layar.
  */
 class KioskAccessibilityService : AccessibilityService() {
+
+    private val screenshotExecutor = Executors.newSingleThreadExecutor()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -33,6 +36,7 @@ class KioskAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         if (weakInstance?.get() === this) weakInstance = null
+        runCatching { screenshotExecutor.shutdownNow() }
         super.onDestroy()
     }
 
@@ -79,45 +83,51 @@ class KioskAccessibilityService : AccessibilityService() {
             onResult(null, 0, 0)
             return
         }
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : TakeScreenshotCallback {
-                override fun onSuccess(screenshot: ScreenshotResult) {
-                    var hwBitmap: Bitmap? = null
-                    var swBitmap: Bitmap? = null
-                    var scaled: Bitmap? = null
-                    try {
-                        hwBitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                        screenshot.hardwareBuffer.close()
-                        if (hwBitmap == null) {
+        try {
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                screenshotExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        var hwBitmap: Bitmap? = null
+                        var swBitmap: Bitmap? = null
+                        var scaled: Bitmap? = null
+                        try {
+                            hwBitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                            if (hwBitmap == null) {
+                                onResult(null, 0, 0)
+                                return
+                            }
+                            swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            val w = swBitmap.width
+                            val h = swBitmap.height
+                            val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
+                            val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
+                            scaled = if (w > targetW) Bitmap.createScaledBitmap(swBitmap, targetW, targetH, true) else swBitmap
+                            val out = ByteArrayOutputStream()
+                            scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 85), out)
+                            onResult(out.toByteArray(), scaled.width, scaled.height)
+                        } catch (e: Throwable) {
+                            Log.w(TAG, "takeScreenshot encode gagal: ${e.message}")
                             onResult(null, 0, 0)
-                            return
+                        } finally {
+                            runCatching { screenshot.hardwareBuffer.close() }
+                            if (scaled != null && scaled !== swBitmap) scaled.recycle()
+                            swBitmap?.recycle()
+                            hwBitmap?.recycle()
                         }
-                        swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                        val w = swBitmap.width
-                        val h = swBitmap.height
-                        val targetW = w.coerceAtMost(maxWidth.coerceAtLeast(320))
-                        val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
-                        scaled = if (w > targetW) Bitmap.createScaledBitmap(swBitmap, targetW, targetH, true) else swBitmap
-                        val out = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 85), out)
-                        onResult(out.toByteArray(), scaled.width, scaled.height)
-                    } catch (e: Throwable) {
-                        Log.w(TAG, "takeScreenshot encode gagal: ${e.message}")
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        Log.d(TAG, "takeScreenshot gagal (errorCode=$errorCode)")
                         onResult(null, 0, 0)
-                    } finally {
-                        if (scaled != null && scaled !== swBitmap) scaled.recycle()
-                        swBitmap?.recycle()
-                        hwBitmap?.recycle()
                     }
                 }
-
-                override fun onFailure(errorCode: Int) {
-                    onResult(null, 0, 0)
-                }
-            }
-        )
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "takeScreenshot exception: ${e.message}")
+            onResult(null, 0, 0)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
