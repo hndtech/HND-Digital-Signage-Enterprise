@@ -3,6 +3,7 @@ package com.dkaapis.sigma.presentation.player.stream
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
 import android.os.Handler
@@ -140,7 +141,7 @@ class VncRemoteController(
 
     private fun captureViaPixelCopy(maxWidth: Int, quality: Int, onDone: (ByteArray?, Int, Int) -> Unit) {
         val activity = activityProvider()
-        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        if (activity == null) {
             onDone(null, 0, 0)
             return
         }
@@ -158,6 +159,27 @@ class VncRemoteController(
             val targetH = ((h.toFloat() / w.coerceAtLeast(1)) * targetW).toInt().coerceAtLeast(180)
             // GPU hardware downscaling directly into targetW x targetH avoids full-res bitmap allocation per frame
             val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                // Fallback Android 7 (API 24–25): render view hierarchy ke Canvas terskala
+                try {
+                    val canvas = Canvas(bitmap)
+                    canvas.scale(targetW.toFloat() / w.coerceAtLeast(1), targetH.toFloat() / h.coerceAtLeast(1))
+                    decor.draw(canvas)
+                    scope.launch(Dispatchers.Default) {
+                        try {
+                            val out = ByteArrayOutputStream()
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 90), out)
+                            onDone(out.toByteArray(), targetW, targetH)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                } catch (_: Throwable) {
+                    bitmap.recycle()
+                    onDone(null, 0, 0)
+                }
+                return@runOnUiThread
+            }
             try {
                 PixelCopy.request(window, bitmap, { copyResult ->
                     if (copyResult == PixelCopy.SUCCESS) {
