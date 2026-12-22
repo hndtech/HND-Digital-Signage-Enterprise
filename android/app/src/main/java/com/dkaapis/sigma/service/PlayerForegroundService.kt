@@ -319,6 +319,7 @@ class PlayerForegroundService : Service() {
             if (activeActivityRef?.get() === activity) {
                 activeActivityRef = null
                 activeListener = null
+                onConnectedCallback = null
                 sharedStreamManager?.diagnosticsProvider = null
             }
         }

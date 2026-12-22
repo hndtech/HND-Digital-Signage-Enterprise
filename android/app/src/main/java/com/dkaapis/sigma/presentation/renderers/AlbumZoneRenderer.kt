@@ -121,11 +121,16 @@ class AlbumZoneRenderer(
     fun release() {
         released = true
         handler.removeCallbacks(advanceSlide)
+        imageView.animate().cancel()
+        imageView.setImageDrawable(null)
     }
 
     private fun showCurrentSlide() {
         val slide = slides.getOrNull(currentIndex) ?: return
         imageView.load(slide.file) {
+            if (com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper.isLowSpecDevice(context)) {
+                allowRgb565(true)
+            }
             listener(onSuccess = { _, _ -> animateSlide() })
         }
         badgeView.text = slide.promoBadge

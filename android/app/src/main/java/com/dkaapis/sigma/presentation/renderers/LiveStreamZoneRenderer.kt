@@ -564,6 +564,7 @@ class LiveStreamZoneRenderer(
         exoPlayer = null
         playerView?.player = null
         playerView = null
+        posterView?.animate()?.cancel()
         posterView = null
         glassOverlay?.hideAll()
         glassOverlay = null

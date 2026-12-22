@@ -35,6 +35,8 @@ class PlayerZoneManager {
     private val clockRenderers = mutableListOf<ClockZoneRenderer>()
     private val albumRenderers = mutableListOf<AlbumZoneRenderer>()
     private val liveStreamRenderers = mutableListOf<LiveStreamZoneRenderer>()
+    private val webviewRenderers = mutableListOf<WebviewZoneRenderer>()
+    private val queueRenderers = mutableListOf<QueueZoneRenderer>()
     private val staticZoneDiagnostics = mutableListOf<StreamCommon.ZoneDiagnostics>()
     private var timelineJob: Job? = null
     private var playbackPaused = false
@@ -97,10 +99,14 @@ class PlayerZoneManager {
                     } else {
                         emptyList()
                     },
-                    onQueueCreated = payload.onQueueReady,
+                    onQueueCreated = { renderer, qId, json ->
+                        queueRenderers.add(renderer)
+                        payload.onQueueReady(renderer, qId, json)
+                    },
                     onDuckingChanged = payload.onDuckingChanged,
                     onQueueTapNext = payload.onQueueTapNext,
-                    useTextureViewForLiveStream = !isFullscreenZone || isRotated || hasBlockRotation || forceVncTexture
+                    useTextureViewForLiveStream = !isFullscreenZone || isRotated || hasBlockRotation || forceVncTexture,
+                    onWebviewCreated = { webviewRenderers.add(it) }
                 )
                 widgetView?.let {
                     attachRotatedView(zoneView, it, blockRotation)
@@ -193,9 +199,9 @@ class PlayerZoneManager {
         liveStreamRenderers.forEach { it.resume() }
     }
 
-    fun getVideoRenderers(): List<VideoZoneRenderer> = videoRenderers
+    fun getVideoRenderers(): List<VideoZoneRenderer> = videoRenderers.toList()
 
-    fun getLiveRenderers(): List<LiveStreamZoneRenderer> = liveStreamRenderers
+    fun getLiveRenderers(): List<LiveStreamZoneRenderer> = liveStreamRenderers.toList()
 
     fun getStaticZoneDiagnostics(): List<StreamCommon.ZoneDiagnostics> = staticZoneDiagnostics.toList()
 
@@ -213,6 +219,10 @@ class PlayerZoneManager {
         albumRenderers.clear()
         liveStreamRenderers.forEach { it.release() }
         liveStreamRenderers.clear()
+        webviewRenderers.forEach { it.release() }
+        webviewRenderers.clear()
+        queueRenderers.forEach { it.release() }
+        queueRenderers.clear()
         staticZoneDiagnostics.clear()
     }
 

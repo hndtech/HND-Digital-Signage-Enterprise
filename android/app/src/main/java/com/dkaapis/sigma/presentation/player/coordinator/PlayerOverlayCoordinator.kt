@@ -43,6 +43,7 @@ class PlayerOverlayCoordinator(context: Context, private val canvas: View) {
     val root = FrameLayout(context)
     val isVisible get() = root.visibility == View.VISIBLE
     private var isIntroAnimated = false
+    private var breatheAnimator: ValueAnimator? = null
 
     init {
         root.visibility = View.GONE
@@ -115,7 +116,7 @@ class PlayerOverlayCoordinator(context: Context, private val canvas: View) {
         root.addView(card)
 
         // Continuous subtle breathing motion pada kartu kaca
-        ValueAnimator.ofFloat(0f, 1f).apply {
+        breatheAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 3600L
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE
@@ -223,6 +224,9 @@ class PlayerOverlayCoordinator(context: Context, private val canvas: View) {
 
         root.visibility = View.VISIBLE
         root.alpha = 1f
+        auroraBg.setAnimationPaused(false)
+        if (breatheAnimator?.isPaused == true) breatheAnimator?.resume()
+        else if (breatheAnimator?.isRunning != true) breatheAnimator?.start()
 
         if (wasHidden) {
             triggerCinematicIntroEntrance()
@@ -262,8 +266,16 @@ class PlayerOverlayCoordinator(context: Context, private val canvas: View) {
                 card.scaleY = 1f
                 card.translationY = 0f
                 card.alpha = 1f
+                breatheAnimator?.pause()
+                auroraBg.setAnimationPaused(true)
             }
             .start()
+    }
+
+    fun release() {
+        breatheAnimator?.cancel()
+        breatheAnimator = null
+        auroraBg.release()
     }
 
     fun postDelayed(ms: Long, r: Runnable) = root.postDelayed(r, ms)

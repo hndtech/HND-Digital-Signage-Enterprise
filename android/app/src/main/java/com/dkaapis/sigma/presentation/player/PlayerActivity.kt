@@ -588,6 +588,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
     }
 
     private fun offerAppUpdate(update: AppUpdate, forcePrompt: Boolean = false) {
+        if (isFinishing || isDestroyed) return
         if (update.isForceUpdate || appUpdateInstaller.isDeviceOwner()) {
             if (update.id == lastOfferedAppUpdateId) return
             lastOfferedAppUpdateId = update.id
@@ -613,13 +614,14 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         }
         dialog.setOnShowListener {
             dialog.window?.decorView?.postDelayed({
-                if (dialog.isShowing) dialog.dismiss()
+                if (!isFinishing && !isDestroyed && dialog.isShowing) dialog.dismiss()
             }, OPTIONAL_APP_UPDATE_DIALOG_TIMEOUT_MS)
         }
-        dialog.show()
+        if (!isFinishing && !isDestroyed) dialog.show()
     }
 
     private fun requestAppUpdate(update: AppUpdate) {
+        if (isFinishing || isDestroyed) return
         if (!canInstallAppUpdate()) {
             pendingInstallPermissionUpdate = update
             val dialog = AlertDialog.Builder(this)
@@ -700,7 +702,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Pembaruan aplikasi v${update.versionName} gagal", error)
-                if (update.isForceUpdate && !isFinishing) {
+                if (update.isForceUpdate && !isFinishing && !isDestroyed) {
                     AlertDialog.Builder(this@PlayerActivity)
                         .setTitle("Pembaruan wajib gagal")
                         .setMessage(error.message ?: "Periksa koneksi server lalu coba lagi.")
@@ -1054,6 +1056,10 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        optionalAppUpdateDialog?.dismiss()
+        optionalAppUpdateDialog = null
+        settingsDialog.dismiss()
+        statusOverlay.release()
         keys.cancelPending()
         sleep.releaseLocks()
         audioManager.release()

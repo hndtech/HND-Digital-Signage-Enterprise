@@ -74,6 +74,17 @@ class SpektakulerAuroraBackgroundView(context: Context, val isLightMode: Boolean
         super.onDetachedFromWindow()
     }
 
+    fun setAnimationPaused(paused: Boolean) {
+        if (paused) animator?.pause()
+        else if (animator?.isPaused == true) animator?.resume()
+        else if (animator?.isRunning != true) start()
+    }
+
+    fun release() {
+        animator?.cancel()
+        animator = null
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()

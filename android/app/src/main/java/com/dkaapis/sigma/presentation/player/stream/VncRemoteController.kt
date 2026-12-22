@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +39,7 @@ class VncRemoteController(
     private val onFrameReady: (jpegBytes: ByteArray, width: Int, height: Int) -> Unit
 ) {
     private var captureJob: Job? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val captureInFlight = AtomicBoolean(false)
     @Volatile private var captureStartedAtMs: Long = 0L
     @Volatile private var lastActivityAtMs: Long = 0L
@@ -87,11 +89,11 @@ class VncRemoteController(
         val useAccessibility = KioskAccessibilityService.weakInstance?.get() != null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val baseIntervalMs = (1000L / fps).coerceAtLeast(33L)
-        // Android 11–13 membatasi takeScreenshot ~1–2 FPS; tahan interval agar tidak memicu error beruntun
-        val intervalMs = if (useAccessibility && Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
-            maxOf(baseIntervalMs, 550L)
-        } else {
-            baseIntervalMs
+        // Android 11–13 membatasi takeScreenshot ~1–2 FPS; Android 7 memakai GPU TextureView.getBitmap
+        val intervalMs = when {
+            useAccessibility && Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU -> maxOf(baseIntervalMs, 550L)
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O -> maxOf(baseIntervalMs, 250L)
+            else -> baseIntervalMs
         }
 
         captureJob = scope.launch(Dispatchers.Default) {
@@ -154,6 +156,10 @@ class VncRemoteController(
         }
 
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                onDone(null, 0, 0)
+                return@runOnUiThread
+            }
             val window = activity.window
             val decor = window?.decorView
             if (window == null || decor == null || decor.width <= 0 || decor.height <= 0) {
@@ -170,9 +176,11 @@ class VncRemoteController(
                 // Fallback Android 7 (API 24–25): render view hierarchy ke Canvas terskala
                 try {
                     val canvas = Canvas(bitmap)
-                    canvas.scale(targetW.toFloat() / w.coerceAtLeast(1), targetH.toFloat() / h.coerceAtLeast(1))
+                    val scaleX = targetW.toFloat() / w.coerceAtLeast(1)
+                    val scaleY = targetH.toFloat() / h.coerceAtLeast(1)
+                    canvas.scale(scaleX, scaleY)
                     decor.draw(canvas)
-                    drawTextureViewsOntoCanvas(decor, decor, canvas)
+                    drawTextureViewsOntoCanvas(decor, decor, canvas, scaleX, scaleY)
                     scope.launch(Dispatchers.Default) {
                         try {
                             val out = ByteArrayOutputStream()
@@ -204,7 +212,7 @@ class VncRemoteController(
                         bitmap.recycle()
                         onDone(null, 0, 0)
                     }
-                }, Handler(Looper.getMainLooper()))
+                }, mainHandler)
             } catch (_: Throwable) {
                 bitmap.recycle()
                 onDone(null, 0, 0)
@@ -343,10 +351,18 @@ class VncRemoteController(
         }
     }
 
-    private fun drawTextureViewsOntoCanvas(root: View, current: View, canvas: Canvas) {
+    private fun drawTextureViewsOntoCanvas(
+        root: View,
+        current: View,
+        canvas: Canvas,
+        scaleX: Float,
+        scaleY: Float
+    ) {
         if (current.visibility != View.VISIBLE || current.width <= 0 || current.height <= 0) return
         if (current is TextureView && current.isAvailable) {
-            val texBmp = runCatching { current.getBitmap(current.width, current.height) }.getOrNull()
+            val scaledW = (current.width * scaleX).toInt().coerceAtLeast(1)
+            val scaledH = (current.height * scaleY).toInt().coerceAtLeast(1)
+            val texBmp = runCatching { current.getBitmap(scaledW, scaledH) }.getOrNull()
             if (texBmp != null) {
                 try {
                     val rootLoc = IntArray(2)
@@ -355,7 +371,12 @@ class VncRemoteController(
                     current.getLocationOnScreen(curLoc)
                     val dx = (curLoc[0] - rootLoc[0]).toFloat()
                     val dy = (curLoc[1] - rootLoc[1]).toFloat()
-                    canvas.drawBitmap(texBmp, dx, dy, null)
+                    canvas.drawBitmap(
+                        texBmp,
+                        null,
+                        RectF(dx, dy, dx + current.width, dy + current.height),
+                        null
+                    )
                 } finally {
                     texBmp.recycle()
                 }
@@ -364,7 +385,7 @@ class VncRemoteController(
         }
         if (current is ViewGroup) {
             for (i in 0 until current.childCount) {
-                drawTextureViewsOntoCanvas(root, current.getChildAt(i), canvas)
+                drawTextureViewsOntoCanvas(root, current.getChildAt(i), canvas, scaleX, scaleY)
             }
         }
     }

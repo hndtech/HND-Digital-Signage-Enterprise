@@ -145,6 +145,7 @@ class PlayerStreamManager(
                         diagJob.cancel()
                     }
                 }.onFailure { err ->
+                    if (err is kotlinx.coroutines.CancellationException) throw err
                     Log.w(TAG, "gRPC DisplayStream disconnected: ${err.message}, reconnecting in 1s...")
                 }
                 delay(1000)
@@ -225,6 +226,7 @@ class PlayerStreamManager(
     }
 
     fun stopStream() {
+        vncController.stopCapture()
         logStreamer.disable()
         streamJob?.cancel()
         streamJob = null

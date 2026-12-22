@@ -35,7 +35,8 @@ class ZoneWidgetRendererFactory {
         onQueueCreated: (QueueZoneRenderer, queueId: String, widgetDataJson: String?) -> Unit,
         onDuckingChanged: (isDucked: Boolean) -> Unit,
         onQueueTapNext: (counterNm: String) -> Unit,
-        useTextureViewForLiveStream: Boolean = false
+        useTextureViewForLiveStream: Boolean = false,
+        onWebviewCreated: (WebviewZoneRenderer) -> Unit = {}
     ): View? {
         val jsonStr = block.widgetDataJson ?: "{}"
         return when (block.widgetType) {
@@ -64,8 +65,10 @@ class ZoneWidgetRendererFactory {
                 renderer.createView(parent, block.widgetDataJson)
             }
             ZoneWidgetType.WEBVIEW -> {
+                val renderer = WebviewZoneRenderer(activity)
+                onWebviewCreated(renderer)
                 val json = runCatching { JSONObject(jsonStr) }.getOrDefault(JSONObject())
-                WebviewZoneRenderer(activity).createView(parent, WebviewConfigPayload.fromJson(json))
+                renderer.createView(parent, WebviewConfigPayload.fromJson(json))
             }
             ZoneWidgetType.ALBUM -> {
                 if (albumSlides.isEmpty()) return null

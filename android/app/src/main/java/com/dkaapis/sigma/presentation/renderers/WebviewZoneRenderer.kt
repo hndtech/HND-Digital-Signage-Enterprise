@@ -12,6 +12,8 @@ import com.dkaapis.sigma.presentation.renderers.model.WebviewConfigPayload
 class WebviewZoneRenderer(
     private val context: Context
 ) {
+    private var webView: WebView? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     fun createView(parent: ViewGroup, payload: WebviewConfigPayload = WebviewConfigPayload()): WebView =
         WebView(context).apply {
@@ -26,5 +28,17 @@ class WebviewZoneRenderer(
             }
             setInitialScale(payload.zoomPercent)
             loadUrl(payload.url)
+        }.also { webView = it }
+
+    fun release() {
+        val wv = webView ?: return
+        webView = null
+        runCatching {
+            wv.stopLoading()
+            wv.loadUrl("about:blank")
+            wv.clearHistory()
+            wv.removeAllViews()
+            wv.destroy()
         }
+    }
 }

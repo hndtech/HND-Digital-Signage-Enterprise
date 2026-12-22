@@ -12,6 +12,7 @@ import com.dkaapis.sigma.data.repository.DeviceRepositoryImpl
 import com.dkaapis.sigma.presentation.player.telemetry.model.WatchdogCallbackPayload
 import com.dkaapis.sigma.service.WatchdogService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,7 +45,7 @@ class WatchdogPingHelper(
                 callbacks.collectAssetStats()
             } else emptyList()
 
-            scope.launch {
+            scope.launch(Dispatchers.Default) {
                 runCatching {
                     processHeartbeat()
                     if (shouldSyncAnalytics) {

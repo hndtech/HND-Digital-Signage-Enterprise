@@ -55,15 +55,24 @@ class PlayerScreenshotHelper {
                     { copyResult ->
                         if (copyResult == PixelCopy.SUCCESS) {
                             compositeSurfaceViews(decorView, bitmap, scale, mainHandler) {
-                                onCaptured(compressJpeg(bitmap))
+                                kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+                                    val bytes = try {
+                                        compressJpeg(bitmap)
+                                    } finally {
+                                        bitmap.recycle()
+                                    }
+                                    onCaptured(bytes)
+                                }
                             }
                         } else {
+                            bitmap.recycle()
                             captureWithCanvas(decorView, targetW, targetH, scale, mainHandler, onCaptured)
                         }
                     },
                     mainHandler
                 )
             } else {
+                bitmap.recycle()
                 captureWithCanvas(decorView, targetW, targetH, scale, mainHandler, onCaptured)
             }
         }.onFailure { err ->
@@ -238,7 +247,14 @@ class PlayerScreenshotHelper {
                 bitmap
             }
             compositeSurfaceViews(view, scaled, scale, handler) {
-                onCaptured(compressJpeg(scaled))
+                kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+                    val bytes = try {
+                        compressJpeg(scaled)
+                    } finally {
+                        scaled.recycle()
+                    }
+                    onCaptured(bytes)
+                }
             }
         }.onFailure { err ->
             Log.e(TAG, "Canvas capture failed: ${err.message}")
