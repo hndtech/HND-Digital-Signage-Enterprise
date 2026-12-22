@@ -290,6 +290,13 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
             diagnosticsProvider = collector::snapshot,
             onConnected = { reconcileQueueState() }
         )
+        com.dkaapis.sigma.presentation.player.stream.VncRemoteController.onVncSessionChanged = {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && !com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper.isLowSpecDevice(this)) {
+                    currentManifest?.let(::renderManifest)
+                }
+            }
+        }
     }
 
     private fun setupViews() {
@@ -1048,6 +1055,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         sleep.releaseLocks()
         audioManager.release()
         PlayerForegroundService.detachActivity(this)
+        com.dkaapis.sigma.presentation.player.stream.VncRemoteController.onVncSessionChanged = null
         telemetryManager.stop()
         zoneManager.release()
     }

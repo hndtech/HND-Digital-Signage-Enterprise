@@ -13,6 +13,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
 import com.dkaapis.sigma.service.KioskAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +81,7 @@ class VncRemoteController(
         captureInFlight.set(false)
         consecutiveBlackFrames = 0
         hasDeliveredNonBlackFrame = false
+        setVncSessionActive(true)
         lastActivityAtMs = System.currentTimeMillis()
         val useAccessibility = KioskAccessibilityService.weakInstance?.get() != null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -95,6 +99,7 @@ class VncRemoteController(
                 val now = System.currentTimeMillis()
                 if (now - lastActivityAtMs > IDLE_TIMEOUT_MS) {
                     Log.i(TAG, "Sesi VNC idle > 5 menit, menghentikan capture otomatis.")
+                    setVncSessionActive(false)
                     break
                 }
                 if (captureInFlight.get() && now - captureStartedAtMs > CAPTURE_WATCHDOG_MS) {
@@ -121,6 +126,7 @@ class VncRemoteController(
         captureInFlight.set(false)
         consecutiveBlackFrames = 0
         hasDeliveredNonBlackFrame = false
+        setVncSessionActive(false)
     }
 
     private fun captureSingleFrame(maxWidth: Int, quality: Int, onDone: (ByteArray?, Int, Int) -> Unit) {
@@ -165,6 +171,7 @@ class VncRemoteController(
                     val canvas = Canvas(bitmap)
                     canvas.scale(targetW.toFloat() / w.coerceAtLeast(1), targetH.toFloat() / h.coerceAtLeast(1))
                     decor.draw(canvas)
+                    drawTextureViewsOntoCanvas(decor, decor, canvas)
                     scope.launch(Dispatchers.Default) {
                         try {
                             val out = ByteArrayOutputStream()
@@ -319,10 +326,49 @@ class VncRemoteController(
         }
     }
 
+    private fun drawTextureViewsOntoCanvas(root: View, current: View, canvas: Canvas) {
+        if (current.visibility != View.VISIBLE || current.width <= 0 || current.height <= 0) return
+        if (current is TextureView && current.isAvailable) {
+            val texBmp = runCatching { current.getBitmap(current.width, current.height) }.getOrNull()
+            if (texBmp != null) {
+                try {
+                    val rootLoc = IntArray(2)
+                    val curLoc = IntArray(2)
+                    root.getLocationOnScreen(rootLoc)
+                    current.getLocationOnScreen(curLoc)
+                    val dx = (curLoc[0] - rootLoc[0]).toFloat()
+                    val dy = (curLoc[1] - rootLoc[1]).toFloat()
+                    canvas.drawBitmap(texBmp, dx, dy, null)
+                } finally {
+                    texBmp.recycle()
+                }
+            }
+            return
+        }
+        if (current is ViewGroup) {
+            for (i in 0 until current.childCount) {
+                drawTextureViewsOntoCanvas(root, current.getChildAt(i), canvas)
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "VncRemoteController"
         private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
         private const val CAPTURE_WATCHDOG_MS = 2_500L
         private const val MAX_TRANSIENT_BLACK_FRAMES = 3
+
+        @Volatile
+        var isVncSessionActive: Boolean = false
+            private set
+
+        @Volatile
+        var onVncSessionChanged: ((Boolean) -> Unit)? = null
+
+        private fun setVncSessionActive(active: Boolean) {
+            if (isVncSessionActive == active) return
+            isVncSessionActive = active
+            onVncSessionChanged?.invoke(active)
+        }
     }
 }

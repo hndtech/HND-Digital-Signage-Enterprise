@@ -83,6 +83,8 @@ class PlayerZoneManager {
                 zone.width == manifest.canvasWidth &&
                 zone.height == manifest.canvasHeight &&
                 zone.borderRadius <= 0
+            val forceVncTexture = com.dkaapis.sigma.presentation.player.stream.VncRemoteController.isVncSessionActive &&
+                !com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper.isLowSpecDevice(activity)
             if (widgetBlock != null) {
                 val widgetView = widgetFactory.createWidgetView(
                     activity = activity,
@@ -99,7 +101,7 @@ class PlayerZoneManager {
                     onQueueCreated = payload.onQueueReady,
                     onDuckingChanged = payload.onDuckingChanged,
                     onQueueTapNext = payload.onQueueTapNext,
-                    useTextureViewForLiveStream = !isFullscreenZone || isRotated || hasBlockRotation
+                    useTextureViewForLiveStream = !isFullscreenZone || isRotated || hasBlockRotation || forceVncTexture
                 )
                 widgetView?.let {
                     attachRotatedView(zoneView, it, blockRotation)
@@ -127,7 +129,7 @@ class PlayerZoneManager {
                     videoRenderersByZone[zone.id] = renderer
                     // Use TextureView whenever a video zone is cropped/inset/rounded or shares canvas with other zones
                     // so ZoneContainerView clipping prevents RESIZE_MODE_ZOOM overflow from covering neighboring zones.
-                    val useTextureView = !isFullscreenZone || isRotated || hasBlockRotation
+                    val useTextureView = !isFullscreenZone || isRotated || hasBlockRotation || forceVncTexture
                     val view = renderer.createPlaylistView(
                         parent = zoneView,
                         playlist = videoItems,
