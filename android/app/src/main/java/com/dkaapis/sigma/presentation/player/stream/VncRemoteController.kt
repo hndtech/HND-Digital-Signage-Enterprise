@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
@@ -367,16 +368,29 @@ class VncRemoteController(
                 try {
                     val rootLoc = IntArray(2)
                     val curLoc = IntArray(2)
+                    val parentLoc = IntArray(2)
                     root.getLocationOnScreen(rootLoc)
                     current.getLocationOnScreen(curLoc)
                     val dx = (curLoc[0] - rootLoc[0]).toFloat()
                     val dy = (curLoc[1] - rootLoc[1]).toFloat()
+                    canvas.save()
+                    (current.parent as? View)?.let { p ->
+                        p.getLocationOnScreen(parentLoc)
+                        val pdx = (parentLoc[0] - rootLoc[0]).toFloat()
+                        val pdy = (parentLoc[1] - rootLoc[1]).toFloat()
+                        canvas.clipRect(pdx, pdy, pdx + p.width, pdy + p.height)
+                    }
+                    canvas.translate(dx, dy)
+                    val texMatrix = Matrix()
+                    current.getTransform(texMatrix)
+                    canvas.concat(texMatrix)
                     canvas.drawBitmap(
                         texBmp,
                         null,
-                        RectF(dx, dy, dx + current.width, dy + current.height),
+                        RectF(0f, 0f, current.width.toFloat(), current.height.toFloat()),
                         null
                     )
+                    canvas.restore()
                 } finally {
                     texBmp.recycle()
                 }
