@@ -83,8 +83,7 @@ class PlayerZoneManager {
                 zone.width == manifest.canvasWidth &&
                 zone.height == manifest.canvasHeight &&
                 zone.borderRadius <= 0
-            val forceVncTexture = com.dkaapis.sigma.presentation.player.stream.VncRemoteController.isVncSessionActive &&
-                !com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper.isLowSpecDevice(activity)
+            val forceVncTexture = com.dkaapis.sigma.presentation.player.stream.VncRemoteController.isVncSessionActive
             if (widgetBlock != null) {
                 val widgetView = widgetFactory.createWidgetView(
                     activity = activity,

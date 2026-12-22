@@ -132,6 +132,7 @@ class KioskAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (System.currentTimeMillis() < suppressAutoReturnUntilMs) return
         if (!PlayerSettingsStorage(this).isKioskModeEnabled()) return
         val pkgName = event.packageName?.toString() ?: return
 
@@ -161,6 +162,17 @@ class KioskAccessibilityService : AccessibilityService() {
         private const val TAG = "HNDKioskService"
         @Volatile
         var weakInstance: WeakReference<KioskAccessibilityService>? = null
+
+        @Volatile
+        private var suppressAutoReturnUntilMs: Long = 0L
+
+        fun suppressAutoReturnFor(durationMs: Long = 30_000L) {
+            suppressAutoReturnUntilMs = System.currentTimeMillis() + durationMs
+        }
+
+        fun clearAutoReturnSuppression() {
+            suppressAutoReturnUntilMs = 0L
+        }
 
         private val STOCK_LAUNCHER_PACKAGES = setOf(
             "com.google.android.apps.tv.launcherx",    // Google TV launcher

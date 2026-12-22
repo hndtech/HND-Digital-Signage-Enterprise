@@ -21,7 +21,9 @@ class DkaSignageApp : Application() {
         }
         instance = this
         setupCrashHandler()
-        PlayerSettingsStorage(this).applyKioskComponentsState()
+        Thread {
+            runCatching { PlayerSettingsStorage(this).applyKioskComponentsState() }
+        }.start()
         Log.i(TAG, "HNDSigma Signage Player Initialized (PID: ${android.os.Process.myPid()})")
         createNotificationChannel()
     }

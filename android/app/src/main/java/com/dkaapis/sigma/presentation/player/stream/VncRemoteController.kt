@@ -1,6 +1,7 @@
 package com.dkaapis.sigma.presentation.player.stream
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -303,9 +304,25 @@ class VncRemoteController(
     }
 
     private fun executeKey(key: String) {
+        val upper = key.uppercase()
+        if (upper == "HOME") {
+            KioskAccessibilityService.suppressAutoReturnFor(30_000L)
+        }
         val acc = KioskAccessibilityService.weakInstance?.get()
-        if (key.uppercase() in setOf("BACK", "HOME", "RECENTS") && acc != null) {
+        if (upper in setOf("BACK", "HOME", "RECENTS") && acc != null) {
             if (acc.performGlobalNav(key)) return
+        }
+        if (upper == "HOME") {
+            activityProvider()?.let { act ->
+                runCatching {
+                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    act.startActivity(homeIntent)
+                }
+            }
+            return
         }
 
         val keyCode = when (key.uppercase()) {

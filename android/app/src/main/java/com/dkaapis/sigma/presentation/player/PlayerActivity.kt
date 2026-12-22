@@ -200,9 +200,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
 
     private fun initDependencies() {
         tokenStorage = TokenStorage(this)
-        playerSettingsStorage = PlayerSettingsStorage(this).apply {
-            applyKioskComponentsState()
-        }
+        playerSettingsStorage = PlayerSettingsStorage(this)
         settingsDialog = PlayerSettingsDialog(this)
         swipeDetector = TwoFingerSwipeDetector(this) {
             openSettingsBottomSheet()
@@ -237,7 +235,12 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
                 getActiveQueueDataJson = { activeQueueDataJson },
                 getLocalFileForAsset = { storageRepo.getLocalFileForAsset(it) }
             )
-        ).apply { initTextToSpeech() }
+        )
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) {
+                audioManager.initTextToSpeech()
+            }
+        }
 
         telemetryManager = PlayerTelemetryManager(
             activity = this,
@@ -292,7 +295,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         )
         com.dkaapis.sigma.presentation.player.stream.VncRemoteController.onVncSessionChanged = {
             runOnUiThread {
-                if (!isFinishing && !isDestroyed && !com.dkaapis.sigma.presentation.util.DeviceCapabilityHelper.isLowSpecDevice(this)) {
+                if (!isFinishing && !isDestroyed) {
                     currentManifest?.let(::renderManifest)
                 }
             }
@@ -919,6 +922,7 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
 
     override fun onResume() {
         super.onResume()
+        com.dkaapis.sigma.service.KioskAccessibilityService.clearAutoReturnSuppression()
         pendingInstallPermissionUpdate?.let { update ->
             pendingInstallPermissionUpdate = null
             if (canInstallAppUpdate()) {
@@ -988,15 +992,14 @@ class PlayerActivity : AppCompatActivity(), OnDeviceEventListener {
         keys.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
 
     private fun exitApplicationCompletely() {
+        com.dkaapis.sigma.service.KioskAccessibilityService.suppressAutoReturnFor(30_000L)
         keys.cancelPending()
         hasActivePlayback = false
         WatchdogService.setPlaybackActive(this, false)
         sleep.releaseLocks()
         audioManager.release()
         zoneManager.release()
-        streamManager.stopStream()
         telemetryManager.stop()
-        runCatching { stopService(Intent(this, PlayerForegroundService::class.java)) }
         runCatching { stopService(Intent(this, WatchdogService::class.java)) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             finishAndRemoveTask()
