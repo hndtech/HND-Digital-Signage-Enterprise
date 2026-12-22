@@ -369,7 +369,7 @@ class VncRemoteController(
                     val rootLoc = IntArray(2)
                     val targetLoc = IntArray(2)
                     root.getLocationOnScreen(rootLoc)
-                    val container = (current.parent as? View) ?: current
+                    val container = findZoneContainer(current)
                     container.getLocationOnScreen(targetLoc)
                     val dstX = (targetLoc[0] - rootLoc[0]).toFloat()
                     val dstY = (targetLoc[1] - rootLoc[1]).toFloat()
@@ -406,6 +406,19 @@ class VncRemoteController(
                 drawTextureViewsOntoCanvas(root, current.getChildAt(i), canvas, scaleX, scaleY)
             }
         }
+    }
+
+    private fun findZoneContainer(view: View): View {
+        var p = view.parent as? View
+        while (p != null) {
+            if (p is com.dkaapis.sigma.presentation.player.canvas.ZoneContainerView ||
+                p is androidx.media3.ui.PlayerView
+            ) {
+                return p
+            }
+            p = p.parent as? View
+        }
+        return (view.parent as? View) ?: view
     }
 
     companion object {
