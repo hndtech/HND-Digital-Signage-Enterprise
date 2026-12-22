@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
@@ -367,30 +367,34 @@ class VncRemoteController(
             if (texBmp != null) {
                 try {
                     val rootLoc = IntArray(2)
-                    val curLoc = IntArray(2)
-                    val parentLoc = IntArray(2)
+                    val targetLoc = IntArray(2)
                     root.getLocationOnScreen(rootLoc)
-                    current.getLocationOnScreen(curLoc)
-                    val dx = (curLoc[0] - rootLoc[0]).toFloat()
-                    val dy = (curLoc[1] - rootLoc[1]).toFloat()
-                    canvas.save()
-                    (current.parent as? View)?.let { p ->
-                        p.getLocationOnScreen(parentLoc)
-                        val pdx = (parentLoc[0] - rootLoc[0]).toFloat()
-                        val pdy = (parentLoc[1] - rootLoc[1]).toFloat()
-                        canvas.clipRect(pdx, pdy, pdx + p.width, pdy + p.height)
+                    val container = (current.parent as? View) ?: current
+                    container.getLocationOnScreen(targetLoc)
+                    val dstX = (targetLoc[0] - rootLoc[0]).toFloat()
+                    val dstY = (targetLoc[1] - rootLoc[1]).toFloat()
+                    val dstW = container.width.toFloat().coerceAtLeast(1f)
+                    val dstH = container.height.toFloat().coerceAtLeast(1f)
+
+                    val bmpW = texBmp.width
+                    val bmpH = texBmp.height
+                    val bmpRatio = bmpW.toFloat() / bmpH.coerceAtLeast(1)
+                    val dstRatio = dstW / dstH
+                    val srcRect = if (bmpRatio > dstRatio) {
+                        val cropW = (bmpH * dstRatio).toInt().coerceIn(1, bmpW)
+                        val left = (bmpW - cropW) / 2
+                        Rect(left, 0, left + cropW, bmpH)
+                    } else {
+                        val cropH = (bmpW / dstRatio).toInt().coerceIn(1, bmpH)
+                        val top = (bmpH - cropH) / 2
+                        Rect(0, top, bmpW, top + cropH)
                     }
-                    canvas.translate(dx, dy)
-                    val texMatrix = Matrix()
-                    current.getTransform(texMatrix)
-                    canvas.concat(texMatrix)
                     canvas.drawBitmap(
                         texBmp,
-                        null,
-                        RectF(0f, 0f, current.width.toFloat(), current.height.toFloat()),
+                        srcRect,
+                        RectF(dstX, dstY, dstX + dstW, dstY + dstH),
                         null
                     )
-                    canvas.restore()
                 } finally {
                     texBmp.recycle()
                 }
