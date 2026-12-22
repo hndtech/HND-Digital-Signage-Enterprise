@@ -11,7 +11,9 @@ import com.dkaapis.sigma.presentation.renderers.ClockZoneRenderer
 import com.dkaapis.sigma.presentation.renderers.AlbumZoneRenderer
 import com.dkaapis.sigma.presentation.renderers.ImageZoneRenderer
 import com.dkaapis.sigma.presentation.renderers.LiveStreamZoneRenderer
+import com.dkaapis.sigma.presentation.renderers.QueueZoneRenderer
 import com.dkaapis.sigma.presentation.renderers.VideoZoneRenderer
+import com.dkaapis.sigma.presentation.renderers.WebviewZoneRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import signage.distribution.v1.stream.StreamCommon
